@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>আমার পাঠশালা</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Noto+Naskh+Arabic:wght@500;700&display=swap">
+<style>
+:root{--bg:#f6f4ec;--card:#fffdf7;--ink:#1c241f;--mut:#667066;--line:#ddd8c8;--g:#14543a;--gt:#fff;--soft:#e6efe6;--bad:#a3312a}
+@media (prefers-color-scheme:dark){:root{--bg:#10150f;--card:#182019;--ink:#e8ebe4;--mut:#9aa69a;--line:#2e3a30;--g:#6cc39a;--gt:#08170f;--soft:#1f2e24;--bad:#f08b80}}
+:root[data-theme=light]{--bg:#f6f4ec;--card:#fffdf7;--ink:#1c241f;--mut:#667066;--line:#ddd8c8;--g:#14543a;--gt:#fff;--soft:#e6efe6;--bad:#a3312a}
+:root[data-theme=dark]{--bg:#10150f;--card:#182019;--ink:#e8ebe4;--mut:#9aa69a;--line:#2e3a30;--g:#6cc39a;--gt:#08170f;--soft:#1f2e24;--bad:#f08b80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hind Siliguri",sans-serif;overflow-wrap:break-word}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:var(--gt);display:flex;gap:10px;align-items:center;padding:10px 14px}
+header h1{font-size:18px;margin:0;flex:1}
+header button{background:transparent;color:inherit;border:1px solid currentColor}
+main{max-width:720px;margin:auto;padding:14px 14px 60px}
+button,input,textarea,select{font:inherit}
+button{border:0;border-radius:10px;padding:8px 14px;background:var(--g);color:var(--gt);cursor:pointer}
+button.ghost{background:var(--soft);color:var(--ink)}
+button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.card{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.card small{display:block;color:var(--mut)}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.menu .card{margin:0;text-align:center;padding:18px 8px}.menu .card:last-child:nth-child(odd){grid-column:1/-1}
+main a{color:var(--g);font-weight:600}
+.ico{display:block;font-size:34px;line-height:1.3}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
+.tabs button{white-space:nowrap;background:var(--soft);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--g);color:var(--gt)}
+.ar{font-family:"Noto Naskh Arabic",serif;direction:rtl;unicode-bidi:isolate;font-size:1.18em}
+.content h1,.content h2{font-size:19px;color:var(--g);border-bottom:2px solid var(--g);margin:22px 0 8px}
+.content h3{font-size:17px;margin:16px 0 6px}
+.scroll{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;background:var(--card)}
+td,th{border:1px solid var(--line);padding:3px 8px;text-align:center}
+.scroll table:not(.grid) .ar{white-space:nowrap}
+.grid td{text-align:left;width:50%}
+.rule{border-left:4px solid var(--g);background:var(--soft);padding:6px 10px;margin:8px 0;border-radius:6px}
+ol{padding-left:22px}
+details{margin-top:18px}summary{cursor:pointer;color:var(--g);font-weight:700;padding:8px 0}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input,textarea,select{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.opt{display:block;width:100%;text-align:left;margin:6px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.opt.right{border-color:var(--g);background:var(--soft)}.opt.wrong{border-color:var(--bad);color:var(--bad)}
+.pre{white-space:pre-wrap}.mut{color:var(--mut)}.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+</style>
+</head>
+<body>
+<header><button id="back" hidden>← ফিরুন</button><h1 id="title">আমার পাঠশালা</h1><button id="out" hidden>লগ আউট</button></header>
+<main id="main"><p class="mut">লোড হচ্ছে…</p></main>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const SARF='মিযানুস সরফ';
+const $=s=>document.querySelector(s), main=$('#main');
+let auth=null, me=null, isAdmin=false, PROFILE={}, STUDENTS=[], SCORES=[];
+const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+let FILES=[], assets=null, BUILT=[], MINE=[], db=null, dbState='wait';
+let view={p:'home'}, draft=null;
+
+function el(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){if(k==='class')e.className=props[k];else if(k.startsWith('on'))e[k]=props[k];else e.setAttribute(k,props[k])}
+  for(const c of kids.flat(Infinity))if(c!=null&&c!==false)e.append(c);return e}
+// user text: never markup; Arabic runs get the Arabic font
+function ar(text){const f=document.createDocumentFragment();String(text).split(/([\u0600-\u06FF]+(?: +[\u0600-\u06FF]+)*)/).forEach((s,i)=>{if(s)f.append(i%2?el('span',{class:'ar'},s):s)});return f}
+// built-in course markup ships with the page
+function rich(html,tag='div'){const d=el(tag,{class:'content'});d.innerHTML=html;
+  d.querySelectorAll('table.grid').forEach(t=>{const c=[...t.querySelectorAll('td')];const b=el('tbody');for(let i=0;i<c.length;i+=2)b.append(el('tr',null,c.slice(i,i+2)));t.replaceChildren(b)});
+  d.querySelectorAll('table').forEach(t=>{const w=el('div',{class:'scroll'});t.replaceWith(w);w.append(t)});return d}
+
+const lessons=()=>[...BUILT,...MINE];
+const subjects=()=>[...new Set([SARF,...MINE.map(l=>l.subject),...FILES.map(f=>f.subject)])];
+function go(v){editing=null;view=v;history.pushState(v,'');render();scrollTo(0,0)}
+addEventListener('popstate',e=>{editing=null;view=e.state||{p:'home'};render()});
+$('#back').onclick=()=>history.back();
+
+function score(id){try{return JSON.parse(localStorage.getItem('score:'+me.uid+':'+id))}catch{return null}}
+function saveScore(id,v){try{localStorage.setItem('score:'+me.uid+':'+id,JSON.stringify(v))}catch{}
+  if(!isAdmin)db.doc('scores/'+me.uid+'_'+id).set({uid:me.uid,lesson:id,s:v.s,of:v.of}).catch(()=>{})}
+
+function render(){
+  $('#back').hidden=view.p==='home';
+  const f={profile,students,home,lectures,about,classes,exams,results,subject,lesson,edit,upload,pdf}[view.p]||home; main.replaceChildren(); f();
+}
+function status(){
+  if(false)return el('p',{class:'mut'},'এখানে নতুন লেকচার সংরক্ষণ করা যাচ্ছে না। claude.ai-তে সাইন ইন করে পেজটি খুলুন।');
+  if(dbState==='err')return el('p',{class:'mut'},'আপনার যোগ করা লেকচার লোড হয়নি। একটু পরে আবার খুলুন।');
+  if(dbState==='wait')return el('p',{class:'mut'},'আপনার যোগ করা লেকচার লোড হচ্ছে…');
+}
+function addBtn(subj){return isAdmin&&el('button',{onclick:()=>{draft={subject:subj||'',title:'',notes:'',practice:[],quiz:[]};go({p:'edit'})}},'+ নতুন লেকচার')}
+const MENU=[['profile','👤','প্রোফাইল','আমার তথ্য'],['about','🏫','পরিচিতি','প্রতিষ্ঠান ও শিক্ষক সম্পর্কে'],['classes','🎥','ক্লাস','রুটিন ও ভিডিও ক্লাস'],['lectures','📚','লেকচার','পাঠ, প্র্যাকটিস ও PDF'],['exams','📝','পরীক্ষা','লিখিত পরীক্ষা ও কুইজ'],['results','🏆','রেজাল্ট','নম্বর ও ফলাফল']];
+function home(){
+  $('#title').textContent='আমার পাঠশালা';
+  main.append(el('div',{class:'menu'},MENU.concat(isAdmin?[['students','🧑‍🎓','ছাত্র তালিকা','রেজিস্ট্রেশন করা ছাত্র']]:[]).map(([p,i,n,d])=>el('button',{class:'card',onclick:()=>go({p})},el('span',{class:'ico','aria-hidden':'true'},i),el('b',null,n),el('small',null,d)))));
+}
+let ABOUT={}, CLASSES=[], RESULTS=[], editing=null;
+const typing=()=>editing!==null;
+function form(fields,obj,onSave){
+  const msg=el('p',{role:'alert'});
+  const one=([k,label,tag])=>{if(tag!=='file')return field(label,obj,k,tag||'input',tag?5:0);
+    const i=el('input',{type:'file',id:'f-'+k,accept:'video/mp4,video/webm,.mp4,.webm'});i.onchange=()=>obj[k]=i.files[0]||null;
+    return [el('label',{for:'f-'+k},label),i,el('small',{class:'mut'},obj.video?'আগের ভিডিও আছে; নতুন ফাইল দিলে বদলে যাবে।':obj[k]?'বাছাই করা: '+obj[k].name:'')]};
+  return el('div',{class:'card'},fields.map(one),msg,el('div',{class:'row'},
+    el('button',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;msg.textContent='সংরক্ষণ হচ্ছে…';try{const m=await onSave(obj);if(m){msg.textContent=m;b.disabled=false;return}editing=null;render()}catch{b.disabled=false;msg.textContent='সংরক্ষণ হয়নি। আবার চেষ্টা করুন।'}}},'সংরক্ষণ করুন'),
+    el('button',{class:'ghost',onclick:()=>{if(view.p==='upload')return history.back();editing=null;render()}},'বাতিল')));
+}
+function delBtn(path,asset){let armed=false;return el('button',{class:'danger',onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='আবার চাপলে মুছে যাবে';return}try{await db.doc(path).delete();if(asset&&assets)await assets.delete(asset).catch(()=>{})}catch{b.textContent='মোছা যায়নি'}}},'মুছুন')}
+function about(){
+  $('#title').textContent='পরিচিতি';
+  const F=[['name','প্রতিষ্ঠানের নাম'],['teacher','শিক্ষকের নাম'],['contact','যোগাযোগ'],['text','বিস্তারিত','textarea']];
+  if(editing){main.append(form(F,editing,async o=>{await db.doc('meta/about').set(o);ABOUT=o}));return}
+  const has=F.filter(([k])=>ABOUT[k]);
+  if(!has.length)main.append(el('p',{class:'mut'},'এখনো কিছু লেখা হয়নি।'));
+  else main.append(el('div',{class:'card'},has.map(([k,l])=>[el('small',null,l),el('div',{class:'pre'},ar(ABOUT[k]))])));
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={...ABOUT};render()}},'লিখুন / সম্পাদনা')));
+}
+function list(col,items,fields,need,show,addLabel,empty){
+  if(editing){main.append(form(fields,editing,async o=>{if(need.some(k=>!(o[k]||'').trim()))return 'ঘরগুলো পূরণ করুন: '+fields.filter(f=>need.includes(f[0])).map(f=>f[1]).join(', ');
+    const {id:old,videoFile,...data}=o;const id=old||col[0]+Date.now().toString(36);data.created=data.created||Date.now();
+    if(data.link){data.link=data.link.trim();if(data.link&&!/^https?:\/\//i.test(data.link))data.link='https://'+data.link;data.link=data.link.replace(/^http:/i,'https:')}
+    let added=null;
+    if(videoFile){if(!/\.(mp4|webm)$/i.test(videoFile.name)&&!/^video\/(mp4|webm)$/.test(videoFile.type))return 'শুধু MP4 বা WebM ভিডিও দিন।';
+      if(videoFile.size>32*1024*1024)return 'ভিডিওটি ৩২ MB-এর বেশি। বড় ভিডিও YouTube বা Drive-এ রেখে লিংক দিন।';
+      added=(await assets.upload(new Blob([videoFile],{type:/webm$/i.test(videoFile.name)?'video/webm':'video/mp4'}))).id;data.video=added}
+    try{await db.doc(col+'/'+id).set(data)}catch(e){if(added)assets.delete(added).catch(()=>{});throw e}
+    if(added&&o.video)assets.delete(o.video).catch(()=>{})}));return}
+  if(!items.length)main.append(el('p',{class:'mut'},empty));
+  items.forEach(it=>main.append(el('div',{class:'card'},show(it),isAdmin&&el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing={...it};render();scrollTo(0,0)}},'সম্পাদনা'),delBtn(col+'/'+it.id,it.video)))));
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={};render();scrollTo(0,0)}},addLabel)));
+}
+function classes(){
+  $('#title').textContent='ক্লাস';
+  list('classes',CLASSES,[['subject','বিষয়'],['day','দিন / তারিখ'],['time','সময়'],['note','নোট (রুম, শিক্ষক)'],['link','ভিডিও লিংক (YouTube, Drive, Zoom)'],],['subject'],
+    c=>[el('b',null,ar(c.subject)),el('small',null,[c.day,c.time].filter(Boolean).join(' · ')),c.note&&el('div',{class:'pre'},ar(c.note)),
+      c.video&&el('video',{src:'/_blob/'+c.video,controls:'',preload:'metadata',playsinline:'',style:'width:100%;margin-top:8px;border-radius:10px'}),
+      /^https:\/\//i.test(c.link||'')&&el('p',null,el('a',{href:c.link,target:'_blank',rel:'noopener'},'▶ ভিডিও ক্লাস দেখুন'),el('small',null,c.link))],'+ নতুন ক্লাস','কোনো ক্লাস যোগ করা হয়নি।');
+}
+function exams(){
+  $('#title').textContent='পরীক্ষা';
+  for(const s of subjects()){const ls=lessons().filter(l=>l.subject===s&&(l.n||l.quiz.length));if(!ls.length)continue;
+    main.append(el('h3',null,ar(s)),...ls.map(l=>el('div',{class:'card'},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),el('div',{class:'row'},
+      l.n&&el('button',{onclick:()=>go({p:'lesson',id:l.id,t:'exam'})},'লিখিত (৩০)'),l.quiz.length>0&&el('button',{class:'ghost',onclick:()=>go({p:'lesson',id:l.id,t:'quiz'})},'কুইজ')))))}
+}
+function results(){
+  $('#title').textContent='রেজাল্ট';
+  if(!editing){
+    main.append(el('h3',null,'আমার কুইজ (এই ফোনে সেরা ফল)'));
+    const mine=lessons().map(l=>[l,score(l.id)]).filter(x=>x[1]);
+    if(!mine.length)main.append(el('p',{class:'mut'},'এখনো কোনো কুইজ দেননি।'));
+    mine.forEach(([l,sc])=>main.append(el('div',{class:'card'},el('b',null,ar(l.title)),el('small',null,ar(l.subject)),`${bn(sc.s)}/${bn(sc.of)}`)));
+    if(!isAdmin)main.append(el('h3',null,'রেজাল্ট খাতা'));
+  }
+  if(isAdmin){
+    main.append(el('h3',null,'ছাত্রদের কুইজ'));
+    if(!SCORES.length)main.append(el('p',{class:'mut'},'এখনো কেউ কুইজ দেয়নি।'));
+    SCORES.forEach(x=>{const st=STUDENTS.find(u=>u.id===x.uid)||{},l=lessons().find(l=>l.id===x.lesson)||{};
+      main.append(el('div',{class:'card'},el('b',null,ar(who(st))),el('small',null,ar(l.title||x.lesson)),`${bn(x.s)}/${bn(x.of)}`))});
+    main.append(el('h3',null,'পরীক্ষার নম্বর'));
+  }
+  if(editing&&isAdmin)return resultForm();
+  if(!RESULTS.length)main.append(el('p',{class:'mut'},'কোনো রেজাল্ট লেখা হয়নি।'));
+  RESULTS.forEach(r=>main.append(el('div',{class:'card'},el('b',null,ar(r.student||'')),el('small',null,ar(r.exam||'')),`${r.marks} / ${r.total}`,
+    isAdmin&&el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing={...r};render();scrollTo(0,0)}},'সম্পাদনা'),delBtn('results/'+r.id)))));
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={};render();scrollTo(0,0)}},'+ রেজাল্ট যোগ করুন')));
+}
+const who=u=>[u.name||'অজানা',u.class&&'শ্রেণি '+u.class,u.roll&&'রোল '+u.roll].filter(Boolean).join(' · ');
+function resultForm(){
+  const sel=el('select',{id:'stu'},el('option',{value:''},'ছাত্র বাছাই করুন'),STUDENTS.map(u=>el('option',{value:u.id},who(u))));
+  sel.value=editing.uid||'';sel.onchange=()=>editing.uid=sel.value;
+  main.append(el('label',{for:'stu'},'ছাত্র/ছাত্রী'),sel,form([['exam','পরীক্ষার নাম'],['marks','প্রাপ্ত নম্বর'],['total','পূর্ণমান']],editing,async o=>{
+    if(!o.uid||!(o.exam||'').trim()||!(o.marks||'').trim()||!(o.total||'').trim())return 'সব ঘর পূরণ করুন।';
+    const {id:old,...data}=o;data.student=who(STUDENTS.find(u=>u.id===o.uid)||{});data.created=data.created||Date.now();
+    await db.doc('results/'+(old||'r'+Date.now().toString(36))).set(data)}));
+}
+const PF=[['name','নাম'],['father','পিতার নাম'],['mother','মাতার নাম'],['mobile','মোবাইল নম্বর'],['institution','প্রতিষ্ঠান'],['class','শ্রেণি'],['roll','রোল']];
+const info=u=>PF.map(([k,l])=>[el('small',null,l),el('div',null,ar(u[k]||'—'))]);
+function profile(){
+  $('#title').textContent='প্রোফাইল';
+  if(editing){main.append(form(PF,editing,async o=>{const data=clean(o);if(!data)return 'সব ঘর পূরণ করুন।';await db.doc('users/'+me.uid).set(data);PROFILE=data}));return}
+  main.append(el('div',{class:'card'},info(PROFILE),el('small',null,'ইমেইল'),el('div',null,me.email)),
+    el('div',{class:'row'},el('button',{onclick:()=>{editing={...PROFILE};render()}},'সম্পাদনা')));
+}
+function students(){
+  $('#title').textContent='ছাত্র তালিকা';
+  main.append(el('p',{class:'mut'},'মোট '+bn(STUDENTS.length)+' জন'));
+  STUDENTS.forEach(u=>main.append(el('details',{class:'card'},el('summary',null,ar(who(u))),info(u))));
+}
+const clean=o=>{const d={};for(const [k] of PF){d[k]=(o[k]||'').trim();if(!d[k])return null}return d};
+function lectures(){
+  $('#title').textContent='লেকচার';
+  for(const s of subjects()){const n=lessons().filter(l=>l.subject===s).length;
+    main.append(el('button',{class:'card',onclick:()=>go({p:'subject',s})},el('b',null,ar(s)),el('small',null,bn(n)+'টি লেকচার')))}
+  main.append(el('div',{class:'row'},addBtn(),pdfBtn()),status()||'');
+}
+function subject(){
+  $('#title').textContent=view.s;
+  for(const l of lessons().filter(l=>l.subject===view.s)){const sc=score(l.id);
+    main.append(el('button',{class:'card',onclick:()=>go({p:'lesson',id:l.id,t:'lesson'})},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),sc&&el('small',null,`কুইজে সেরা: ${bn(sc.s)}/${bn(sc.of)}`)))}
+  const files=FILES.filter(f=>f.subject===view.s);
+  if(files.length)main.append(el('h3',null,'PDF ফাইল'),...files.map(f=>el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,'PDF'))));
+  main.append(el('div',{class:'row'},addBtn(view.s),pdfBtn(view.s)));
+}
+const pdfBtn=subj=>isAdmin&&el('button',{class:'ghost',onclick:()=>{up={subject:subj&&subj!==SARF?subj:(subj||''),title:'',file:null};go({p:'upload'})}},'+ PDF যোগ করুন');
+let up=null;
+function upload(){
+  if(!up||!isAdmin){view={p:'home'};return render()}
+  $('#title').textContent='PDF যোগ করুন';
+  main.append(el('p',{class:'mut'},'PDF-টি Google Drive-এ রেখে "Anyone with the link" করে লিংক বসান।'),
+    form([['subject','বিষয়ের নাম'],['title','শিরোনাম'],['link','PDF-এর লিংক']],up,async o=>{
+      const subject=o.subject.trim(),title=o.title.trim(),link=https(o.link);
+      if(!subject||!title||!link)return 'তিনটি ঘরই পূরণ করুন।';
+      await db.doc('files/p'+Date.now().toString(36)).set({subject,title,link,created:Date.now()});
+      up=null;view={p:'subject',s:subject};history.replaceState(view,'')}));
+}
+function pdf(){
+  const f=FILES.find(x=>x.id===view.id);
+  if(!f){main.append(el('p',{class:'mut'},'ফাইলটি পাওয়া যায়নি।'));return}
+  $('#title').textContent=f.subject;
+  let armed=false;
+  main.append(el('h2',null,ar(f.title)),/^https:\/\//i.test(f.link||'')&&el('p',null,el('a',{href:f.link,target:'_blank',rel:'noopener'},'PDF খুলুন')),
+    isAdmin&&el('div',{class:'row'},delBtn('files/'+f.id)));
+}
+const https=v=>{v=(v||'').trim();if(v&&!/^https?:\/\//i.test(v))v='https://'+v;return v.replace(/^http:/i,'https:')};
+function lesson(){
+  const l=lessons().find(x=>x.id===view.id);
+  if(!l){main.append(el('p',{class:'mut'},'লেকচারটি পাওয়া যায়নি।'));return}
+  $('#title').textContent=l.n?'লেকচার '+bn(l.n):l.subject;
+  const tabs=[['lesson','পাঠ'],['practice','প্র্যাকটিস'],['exam','পরীক্ষা'],['quiz','কুইজ']].filter(([k])=>k!=='exam'||l.n);
+  main.append(el('div',{class:'tabs',role:'tablist'},tabs.map(([k,n])=>el('button',{role:'tab','aria-selected':String(view.t===k),onclick:()=>{view={...view,t:k};history.replaceState(view,'');render()}},n))),el('h2',null,ar(l.title)));
+  if(view.t==='quiz')return quiz(l);
+  if(l.n){
+    if(view.t==='lesson')main.append(rich(l.lesson));
+    else if(view.t==='practice')main.append(rich(l.practice),el('details',null,el('summary',null,'উত্তর দেখুন'),rich(l.practiceAns)));
+    else main.append(el('p',{class:'mut'},'খাতায় লিখে পরীক্ষা দিন, তারপর উত্তর মিলান।'),rich(l.exam),el('details',null,el('summary',null,'উত্তর দেখুন'),rich(l.examAns)));
+  }else{
+    if(view.t==='lesson'){main.append(el('div',{class:'pre'},ar(l.notes||'নোট যোগ করা হয়নি।')));
+      if(isAdmin){let armed=false;main.append(el('div',{class:'row'},el('button',{onclick:()=>{draft=JSON.parse(JSON.stringify(l));go({p:'edit'})}},'সম্পাদনা'),
+        el('button',{class:'danger',onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='আবার চাপলে মুছে যাবে';return}
+          try{await db.doc('lessons/'+l.id).delete();history.back()}catch{b.textContent='মোছা যায়নি'}}},'মুছুন')))}
+    }else{
+      if(!l.practice.length)main.append(el('p',{class:'mut'},'প্র্যাকটিস প্রশ্ন নেই। '));
+      l.practice.forEach((p,i)=>main.append(el('div',{class:'card'},el('b',null,ar(bn(i+1)+'. '+p.q)),p.a&&el('details',null,el('summary',null,'উত্তর'),el('div',{class:'pre'},ar(p.a))))));
+    }
+  }
+}
+function quiz(l){
+  if(!l.quiz.length){main.append(el('p',{class:'mut'},'কুইজ প্রশ্ন নেই। '));return}
+  let done=0,right=0;const out=el('p',{role:'status'});
+  l.quiz.forEach((q,i)=>{const box=el('div',{class:'card'});
+    const txt=s=>l.n?rich(s,'span'):ar(s);
+    box.append(el('div',null,bn(i+1)+'. ',txt(q.q)));
+    q.o.forEach((o,j)=>box.append(el('button',{class:'opt',onclick:()=>{if(box.dataset.done)return;box.dataset.done=1;done++;const b=box.querySelectorAll('.opt');
+      b[q.c].classList.add('right');b[q.c].append(' ✓');if(j===q.c)right++;else{b[j].classList.add('wrong');b[j].append(' ✗')}
+      if(done===l.quiz.length){out.textContent=`ফলাফল: ${bn(right)}/${bn(done)}`;const best=score(l.id);if(!best||right/done>=best.s/best.of)saveScore(l.id,{s:right,of:done})}}},txt(o))));
+    main.append(box)});
+  main.append(out,el('div',{class:'row'},el('button',{class:'ghost',onclick:render},'আবার দিন')));
+}
+function field(label,obj,key,tag='input',rows){const id='f'+Math.random().toString(36).slice(2);const i=el(tag,{id,...(rows?{rows}:{})});i.value=obj[key]||'';i.oninput=()=>obj[key]=i.value;return [el('label',{for:id},label),i]}
+function edit(){
+  if(!draft){view={p:'home'};return render()}
+  $('#title').textContent=draft.id?'লেকচার সম্পাদনা':'নতুন লেকচার';
+  const subj=field('বিষয়ের নাম (যেমন: নাহু, ফিকহ, ইংরেজি)',draft,'subject');subj[1].setAttribute('list','subs');
+  main.append(el('datalist',{id:'subs'},subjects().filter(s=>s!==SARF).map(s=>el('option',{value:s}))),...subj,...field('লেকচারের শিরোনাম',draft,'title'),...field('পাঠ / নোট',draft,'notes','textarea',8));
+  main.append(el('h3',null,'প্র্যাকটিস প্রশ্ন'));
+  draft.practice.forEach((p,i)=>main.append(el('div',{class:'card'},field('প্রশ্ন '+bn(i+1),p,'q','textarea',2),field('উত্তর',p,'a','textarea',2),
+    el('div',{class:'row'},el('button',{class:'danger',onclick:()=>{draft.practice.splice(i,1);render()}},'বাদ দিন')))));
+  main.append(el('button',{class:'ghost',onclick:()=>{draft.practice.push({q:'',a:''});render()}},'+ প্র্যাকটিস প্রশ্ন'));
+  main.append(el('h3',null,'কুইজ / পরীক্ষার প্রশ্ন'));
+  draft.quiz.forEach((q,i)=>{const sel=el('select',{id:'c'+i},['ক','খ','গ','ঘ'].map((k,j)=>el('option',{value:j},k)));sel.value=q.c;sel.onchange=()=>q.c=+sel.value;
+    main.append(el('div',{class:'card'},field('প্রশ্ন '+bn(i+1),q,'q','textarea',2),['ক','খ','গ','ঘ'].map((k,j)=>field('অপশন '+k,q.o,j)),el('label',{for:'c'+i},'সঠিক উত্তর'),sel,
+      el('div',{class:'row'},el('button',{class:'danger',onclick:()=>{draft.quiz.splice(i,1);render()}},'বাদ দিন'))))});
+  main.append(el('button',{class:'ghost',onclick:()=>{draft.quiz.push({q:'',o:['','','',''],c:0});render()}},'+ কুইজ প্রশ্ন'));
+  const msg=el('p',{role:'alert'});
+  main.append(msg,el('div',{class:'row'},el('button',{onclick:save},'সংরক্ষণ করুন')));
+  async function save(e){
+    const b=e.currentTarget;
+    const subject=draft.subject.trim(),title=draft.title.trim();
+    if(!subject||!title){msg.textContent='বিষয়ের নাম ও শিরোনাম লিখুন।';return}
+    const quizQ=[];
+    for(const [i,q] of draft.quiz.entries()){
+      if(!q.q.trim()&&q.o.every(o=>!(o||'').trim()))continue;
+      const o=[],map=[];q.o.forEach((x,j)=>{if((x||'').trim()){map[j]=o.length;o.push(x.trim())}});
+      if(!q.q.trim()||o.length<2||map[q.c]===undefined){msg.textContent=`কুইজ প্রশ্ন ${bn(i+1)}: প্রশ্ন, অন্তত দুটি অপশন ও সঠিক উত্তরের অপশনটি পূরণ করুন।`;return}
+      quizQ.push({q:q.q.trim(),o,c:map[q.c]});
+    }
+    const data={subject,title,notes:draft.notes,practice:draft.practice.filter(p=>p.q.trim()),quiz:quizQ,created:draft.created||Date.now()};
+    b.disabled=true;msg.textContent='সংরক্ষণ হচ্ছে…';
+    try{const id=draft.id||'u'+Date.now().toString(36);await db.doc('lessons/'+id).set(data);
+      if(!MINE.some(x=>x.id===id))MINE.push({...data,id});else MINE=MINE.map(x=>x.id===id?{...data,id}:x);
+      draft=null;view={p:'lesson',id,t:'lesson'};history.replaceState(view,'');render();scrollTo(0,0)}
+    catch{b.disabled=false;msg.textContent='সংরক্ষণ হয়নি। শুধু পেজের মালিক যোগ করতে পারেন; আবার চেষ্টা করুন।'}
+  }
+}
+
+const plain=d=>({...d.data(),id:d.id});
+const byTime=(a,b)=>a.created-b.created;
+const fail=()=>{dbState='err'};
+async function startApp(){
+  try{const all=await (await fetch('lectures.json')).json();BUILT=all.map(l=>({...l,id:'sarf'+l.n,subject:SARF}))}
+  catch{main.replaceChildren(el('p',null,'লেকচার লোড হয়নি। পেজটি আবার খুলুন।'));return}
+  $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
+  const redraw=()=>{if(view.p!=='edit'&&!typing()&&view.p!=='upload'&&!(view.p==='lesson'&&view.t==='quiz'))render()};
+  const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
+  db.collection('lessons').onSnapshot(s=>{dbState='ok';MINE=s.docs.map(d=>({practice:[],quiz:[],...plain(d)})).sort(byTime);redraw()},()=>{fail();redraw()});
+  watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
+  watch(isAdmin?db.collection('results'):db.collection('results').where('uid','==',me.uid),v=>RESULTS=v);
+  if(isAdmin){watch(db.collection('users'),v=>STUDENTS=v);watch(db.collection('scores'),v=>SCORES=v)}
+  db.doc('meta/about').onSnapshot(s=>{ABOUT=s.exists?s.data():{};redraw()},fail);
+}
+const ERR={'auth/email-already-in-use':'এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগ ইন করুন।','auth/invalid-email':'ইমেইল ঠিক নেই।','auth/weak-password':'পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন।','auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।','auth/network-request-failed':'ইন্টারনেট সংযোগ দেখুন।'};
+let registering=false;
+function screen(mode,data={},note=''){
+  $('#title').textContent={login:'লগ ইন',register:'রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট',complete:'তথ্য পূরণ করুন'}[mode];
+  $('#back').hidden=true;$('#out').hidden=mode!=='complete';
+  const msg=el('p',{role:'alert'},note),fields=[];
+  if(mode==='register'||mode==='complete')PF.forEach(([k,l])=>fields.push(...field(l,data,k)));
+  if(mode!=='complete'){const em=field('ইমেইল',data,'email');em[1].type='email';em[1].autocomplete='email';fields.push(...em)}
+  if(mode==='login'||mode==='register'){const pw=field('পাসওয়ার্ড',data,'password');pw[1].type='password';pw[1].autocomplete=mode==='login'?'current-password':'new-password';fields.push(...pw)}
+  const link=(m,t)=>el('button',{type:'button',class:'ghost',onclick:()=>screen(m)},t);
+  const submit=el('button',{type:'submit'},{login:'লগ ইন',register:'রেজিস্ট্রেশন করুন',forgot:'রিসেট লিংক পাঠান',complete:'সংরক্ষণ করুন'}[mode]);
+  const f=el('form',{novalidate:''},fields,msg,el('div',{class:'row'},submit,
+    mode==='login'&&[link('register','নতুন রেজিস্ট্রেশন'),link('forgot','পাসওয়ার্ড ভুলে গেছি')],(mode==='register'||mode==='forgot')&&link('login','লগ ইনে ফিরুন')));
+  f.onsubmit=async e=>{e.preventDefault();const email=(data.email||'').trim(),pw=data.password||'',prof=clean(data);
+    if((mode==='register'||mode==='complete')&&!prof){msg.textContent='সব ঘর পূরণ করুন।';return}
+    if(mode!=='complete'&&!email){msg.textContent='ইমেইল দিন।';return}
+    submit.disabled=true;msg.textContent='অপেক্ষা করুন…';
+    try{
+      if(mode==='login')await auth.signInWithEmailAndPassword(email,pw);
+      else if(mode==='forgot'){await auth.sendPasswordResetEmail(email);msg.textContent='অ্যাকাউন্ট থাকলে ইমেইলে রিসেট লিংক যাবে। Spam ফোল্ডারও দেখুন।';submit.disabled=false}
+      else if(mode==='complete'){await db.doc('users/'+me.uid).set(prof);PROFILE=prof;await startApp()}
+      else{registering=true;const c=await auth.createUserWithEmailAndPassword(email,pw);me=c.user;
+        try{await db.doc('users/'+me.uid).set(prof)}catch{registering=false;screen('complete',data,'তথ্য সেভ হয়নি। আবার চেষ্টা করুন।');return}
+        registering=false;PROFILE=prof;isAdmin=false;await startApp()}
+    }catch(err){registering=false;submit.disabled=false;msg.textContent=ERR[err.code]||'হয়নি। আবার চেষ্টা করুন।'}
+  };
+  main.replaceChildren(f);
+}
+$('#out').onclick=async()=>{await auth.signOut();location.reload()};
+function boot(){
+  if(!window.firebase||!window.FIREBASE_CONFIG||FIREBASE_CONFIG.apiKey.startsWith('PASTE')){main.replaceChildren(el('p',null,window.firebase?'firebase-config.js ফাইলে আপনার Firebase তথ্য বসানো হয়নি।':'সংযোগ হয়নি। ইন্টারনেট দেখে আবার খুলুন।'));return}
+  firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();auth.languageCode='bn';
+  let inside=false;
+  auth.onAuthStateChanged(async u=>{
+    if(registering)return;
+    if(!u){if(inside)return location.reload();return screen('login')}
+    if(inside)return;inside=true;me=u;
+    try{isAdmin=(await db.doc('admins/'+u.uid).get()).exists;const p=await db.doc('users/'+u.uid).get();PROFILE=p.exists?p.data():{};
+      if(!p.exists&&!isAdmin)return screen('complete');await startApp()}
+    catch{main.replaceChildren(el('p',null,'তথ্য লোড হয়নি। পেজটি আবার খুলুন।'))}
+  });
+}
+boot();
+</script>
+</body>
+</html>
