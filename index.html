@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>আমার পাঠশালা</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#14543a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Noto+Naskh+Arabic:wght@500;700&display=swap">
 <style>
 :root{--bg:#f6f4ec;--card:#fffdf7;--ink:#1c241f;--mut:#667066;--line:#ddd8c8;--g:#14543a;--gt:#fff;--soft:#e6efe6;--bad:#a3312a}
@@ -47,6 +50,10 @@ input,textarea,select{width:100%;padding:9px 10px;border-radius:10px;border:1px 
 .opt{display:block;width:100%;text-align:left;margin:6px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .opt.right{border-color:var(--g);background:var(--soft)}.opt.wrong{border-color:var(--bad);color:var(--bad)}
 .pre{white-space:pre-wrap}.mut{color:var(--mut)}.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.clock{position:sticky;top:0;background:var(--soft);padding:8px 12px;border-radius:10px;font-weight:700;z-index:2}
+.tick{display:flex;gap:10px;align-items:center;font-weight:400;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+input.chk{width:22px;height:22px;flex:none}ul.plain{list-style:none;padding:0}ul.plain li{padding:4px 0}
+.eye{font-size:.9em;padding:5px 10px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -85,8 +92,8 @@ function saveScore(id,v){try{localStorage.setItem('score:'+me.uid+':'+id,JSON.st
 
 function render(){
   $('#back').hidden=view.p==='home';
-  const f={profile,students,home,lectures,about,classes,exams,results,subject,lesson,edit,upload,pdf}[view.p]||home; main.replaceChildren(); f();
-  if(['students','lectures','subject','classes','exams','results'].includes(view.p)&&!editing)addSearch();
+  const f={profile,students,home,lectures,about,classes,exams,results,subject,lesson,edit,upload,pdf,notices,merit,attend,fees,take,grade,examEdit,teachers}[view.p]||home; main.replaceChildren(); f();
+  if(['students','lectures','subject','classes','exams','results','notices','merit','attend','fees','grade','teachers'].includes(view.p)&&!editing)addSearch();
 }
 // search: ignores case, Arabic vowel marks, and Bengali vs English digits
 const Q={};
@@ -118,10 +125,12 @@ function status(){
   if(dbState==='wait')return el('p',{class:'mut'},'আপনার যোগ করা লেকচার লোড হচ্ছে…');
 }
 function addBtn(subj){return isAdmin&&el('button',{onclick:()=>{draft={subject:subj||'',title:'',notes:'',practice:[],quiz:[]};go({p:'edit'})}},'+ নতুন লেকচার')}
-const MENU=[['profile','👤','প্রোফাইল','আমার তথ্য'],['about','🏫','পরিচিতি','প্রতিষ্ঠান ও শিক্ষক সম্পর্কে'],['classes','🎥','ক্লাস','রুটিন ও ভিডিও ক্লাস'],['lectures','📚','লেকচার','পাঠ, প্র্যাকটিস ও PDF'],['exams','📝','পরীক্ষা','লিখিত পরীক্ষা ও কুইজ'],['results','🏆','রেজাল্ট','নম্বর ও ফলাফল']];
+const MENU=[['profile','👤','প্রোফাইল','আমার তথ্য'],['about','🏫','পরিচিতি','প্রতিষ্ঠান ও শিক্ষক সম্পর্কে'],['classes','🎥','ক্লাস','রুটিন ও ভিডিও ক্লাস'],['lectures','📚','লেকচার','পাঠ, প্র্যাকটিস ও PDF'],['exams','📝','পরীক্ষা','লিখিত পরীক্ষা ও কুইজ'],['results','🏆','রেজাল্ট','নম্বর ও ফলাফল'],['notices','📢','নোটিশ','ঘোষণা ও খবর'],['merit','🥇','মেধাতালিকা','পরীক্ষার ক্রম'],['attend','🗓️','হাজিরা','উপস্থিতির হিসাব'],['fees','💰','বেতন / ফি','জমার হিসাব']];
 function home(){
   $('#title').textContent='আমার পাঠশালা';
-  main.append(el('div',{class:'menu'},MENU.concat(isAdmin?[['students','🧑‍🎓','ছাত্র তালিকা','রেজিস্ট্রেশন করা ছাত্র']]:[]).map(([p,i,n,d])=>el('button',{class:'card',onclick:()=>go({p})},el('span',{class:'ico','aria-hidden':'true'},i),el('b',null,n),el('small',null,d)))));
+  const last=NOTICES[NOTICES.length-1];
+  if(last)main.append(el('button',{class:'card',onclick:()=>go({p:'notices'})},el('b',null,'📢 ',ar(last.title)),el('small',null,'নতুন নোটিশ, দেখতে চাপুন')));
+  main.append(el('div',{class:'menu'},MENU.concat(isAdmin?[['students','🧑‍🎓','ছাত্র তালিকা','রেজিস্ট্রেশন করা ছাত্র'],['teachers','👨‍🏫','শিক্ষক প্যানেল','শিক্ষক যোগ ও বাদ']]:[]).map(([p,i,n,d])=>el('button',{class:'card',onclick:()=>go({p})},el('span',{class:'ico','aria-hidden':'true'},i),el('b',null,n),el('small',null,d)))));
 }
 let ABOUT={}, CLASSES=[], RESULTS=[], editing=null;
 const typing=()=>editing!==null;
@@ -167,6 +176,7 @@ function classes(){
 }
 function exams(){
   $('#title').textContent='পরীক্ষা';
+  onlineExams();
   for(const s of subjects()){const ls=lessons().filter(l=>l.subject===s&&(l.n||l.quiz.length));if(!ls.length)continue;
     main.append(el('h3',null,ar(s)),...ls.map(l=>el('div',{class:'card','data-lesson':l.id},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),el('div',{class:'row'},
       l.n&&el('button',{onclick:()=>go({p:'lesson',id:l.id,t:'exam'})},'লিখিত (৩০)'),l.quiz.length>0&&el('button',{class:'ghost',onclick:()=>go({p:'lesson',id:l.id,t:'quiz'})},'কুইজ')))))}
@@ -208,7 +218,7 @@ function profile(){
   $('#title').textContent='প্রোফাইল';
   if(editing){main.append(form(PF,editing,async o=>{const data=clean(o);if(!data)return 'সব ঘর পূরণ করুন।';const d=own(data);await db.doc('users/'+me.uid).set(d);PROFILE=d}));return}
   main.append(el('div',{class:'card'},info(PROFILE),el('small',null,'ইউজার নেম / ইমেইল'),el('div',null,loginName(me.email))),
-    el('div',{class:'row'},el('button',{onclick:()=>{editing={...PROFILE};render()}},'সম্পাদনা')));
+    el('div',{class:'row'},el('button',{onclick:()=>{editing={...PROFILE};render()}},'সম্পাদনা')),passwordBox());
 }
 const STAT={approved:'✅ অনুমোদিত',blocked:'⛔ বাতিল',pending:'⏳ অপেক্ষায়'};
 function statusBtn(u,to,label,cls,confirm){let armed=!confirm;return el('button',{class:cls,onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='নিশ্চিত হলে আবার চাপুন';return}try{await db.doc('users/'+u.id).update({status:to})}catch{b.textContent='হয়নি, আবার চাপুন'}}},label)}
@@ -218,7 +228,7 @@ function students(){
   main.append(el('p',{class:'mut'},'মোট '+bn(list.length)+' জন, অপেক্ষায় '+bn(list.filter(u=>!rank(u)).length)+' জন'));
   [...list].sort((a,b)=>rank(a)-rank(b)).forEach(u=>main.append(el('div',{class:'card'},
     el('b',null,ar(who(u))),el('small',null,(STAT[u.status]||STAT.pending)+(u.login?' · '+loginName(u.login):'')),
-    el('details',null,el('summary',null,'বিস্তারিত'),info(u)),
+    el('details',null,el('summary',null,'বিস্তারিত'),info(u)),u.status==='approved'&&moveBox(u),
     el('div',{class:'row'},u.status!=='approved'&&statusBtn(u,'approved','অনুমোদন দিন',''),u.status!=='blocked'&&statusBtn(u,'blocked','বাতিল করুন','danger',true)))));
 }
 const clean=o=>{const d={};for(const [k] of PF){d[k]=(o[k]||'').trim();if(!d[k])return null}return d};
@@ -355,17 +365,18 @@ function waiting(){
   db.doc('users/'+me.uid).onSnapshot(s=>{const n=s.exists?s.data().status:undefined;if(n!==was&&(n==='approved'||n==='blocked'))location.reload()});
 }
 async function startApp(){
+  watchRole();
   if(!isAdmin&&PROFILE.status!=='approved')return waiting();
   if(!isAdmin)db.doc('users/'+me.uid).onSnapshot(s=>{if(!s.exists||s.data().status!=='approved')location.reload()});
   try{const all=await (await fetch('lectures.json')).json();BUILT=all.map(l=>({...l,id:'sarf'+l.n,subject:SARF}))}
   catch{main.replaceChildren(el('p',null,'লেকচার লোড হয়নি। পেজটি আবার খুলুন।'));return}
   $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
-  const redraw=()=>{if(document.activeElement?.id!=='q'&&view.p!=='edit'&&!typing()&&view.p!=='upload'&&!(view.p==='lesson'&&view.t==='quiz'))render()};
+  const redraw=()=>{if(document.activeElement?.id!=='q'&&view.p!=='edit'&&!typing()&&!['upload','take','grade','attend','examEdit','profile'].includes(view.p)&&!(view.p==='lesson'&&view.t==='quiz'))render()};
   const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
   db.collection('lessons').onSnapshot(s=>{dbState='ok';MINE=s.docs.map(d=>({practice:[],quiz:[],...plain(d)})).sort(byTime);redraw()},()=>{fail();redraw()});
-  watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
+  watchMore(watch);watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
   watch(isAdmin?db.collection('results'):db.collection('results').where('uid','==',me.uid),v=>RESULTS=v);
-  if(isAdmin){watch(db.collection('users'),v=>STUDENTS=v);watch(db.collection('scores'),v=>SCORES=v)}
+  if(isAdmin){watch(db.collection('users'),v=>{USERS=v;splitStudents()});watch(db.collection('admins'),v=>{TEACHERS=v;splitStudents()});watch(db.collection('scores'),v=>SCORES=v)}
   db.doc('meta/about').onSnapshot(s=>{ABOUT=s.exists?s.data():{};redraw()},fail);
 }
 const ERR={'auth/email-already-in-use':'এই ইউজার নেম/ইমেইল আগেই ব্যবহৃত। লগ ইন করুন বা অন্যটি দিন।','auth/user-disabled':'এই অ্যাকাউন্ট বন্ধ করা হয়েছে।','auth/invalid-email':'ইমেইল ঠিক নেই।','auth/weak-password':'পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন।','auth/invalid-credential':'ইউজার নেম/ইমেইল বা পাসওয়ার্ড ভুল।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।','auth/network-request-failed':'ইন্টারনেট সংযোগ দেখুন।'};
@@ -380,7 +391,7 @@ function screen(mode,data={},note=''){
   const msg=el('p',{role:'alert'},note),fields=[];
   if(mode==='register'||mode==='complete')PF.forEach(([k,l])=>fields.push(...field(l,data,k)));
   if(mode!=='complete'){const em=field('ইউজার নেম / নম্বর (ইংরেজিতে) বা ইমেইল',data,'email');em[1].autocomplete='username';em[1].setAttribute('autocapitalize','none');fields.push(...em)}
-  if(mode==='login'||mode==='register'){const pw=field('পাসওয়ার্ড',data,'password');pw[1].type='password';pw[1].autocomplete=mode==='login'?'current-password':'new-password';fields.push(...pw)}
+  if(mode==='login'||mode==='register'){const pw=field('পাসওয়ার্ড',data,'password');pw[1].type='password';pw[1].autocomplete=mode==='login'?'current-password':'new-password';fields.push(...pw,eye(pw[1]))}
   const link=(m,t)=>el('button',{type:'button',class:'ghost',onclick:()=>screen(m)},t);
   const submit=el('button',{type:'submit'},{login:'লগ ইন',register:'রেজিস্ট্রেশন করুন',forgot:'রিসেট লিংক পাঠান',complete:'সংরক্ষণ করুন'}[mode]);
   const f=el('form',{novalidate:''},fields,msg,el('div',{class:'row'},submit,
@@ -410,10 +421,205 @@ function boot(){
     if(registering)return;
     if(!u){if(inside)return location.reload();return screen('login')}
     if(inside)return;inside=true;me=u;
-    try{isAdmin=(await db.doc('admins/'+u.uid).get()).exists;const p=await db.doc('users/'+u.uid).get();PROFILE=p.exists?p.data():{};
+    try{const a=await db.doc('admins/'+u.uid).get();isAdmin=a.exists;isHead=isAdmin&&!a.data().by;const p=await db.doc('users/'+u.uid).get();PROFILE=p.exists?p.data():{};
       if(!p.exists&&!isAdmin)return screen('complete');await startApp()}
     catch{main.replaceChildren(el('p',null,'তথ্য লোড হয়নি। পেজটি আবার খুলুন।'))}
   });
+}
+// ---------- notices, online exams, merit, attendance, fees, password ----------
+let NOTICES=[], EXAMS=[], SUBS=[], ATT=[], FEES=[], MERIT=[], attDate='', attMonth='', feeMonth='';
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const toNum=v=>Number(String(v??'').trim().replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d))||NaN);
+const approvedStudents=()=>STUDENTS.filter(u=>u.id!==me.uid&&u.status==='approved').sort((a,b)=>(toNum(a.roll)||0)-(toNum(b.roll)||0));
+const stu=id=>STUDENTS.find(u=>u.id===id)||{};
+const show=()=>{render();scrollTo(0,0)};
+function twoTap(label,cls,fn){let armed=false;return el('button',{class:cls,onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='নিশ্চিত হলে আবার চাপুন';return}b.disabled=true;try{await fn()}catch{b.disabled=false;b.textContent='হয়নি, আবার চাপুন'}}},label)}
+function input(type,value,label,onchange){const id='i'+Math.random().toString(36).slice(2),i=el('input',{type,id});i.value=value;if(onchange)i.onchange=()=>onchange(i.value);return [el('label',{for:id},label),i]}
+
+function watchMore(watch){
+  const mineOr=c=>isAdmin?db.collection(c):db.collection(c).where('uid','==',me.uid);
+  watch(db.collection('notices'),v=>NOTICES=v);watch(db.collection('exams'),v=>EXAMS=v);watch(db.collection('merit'),v=>MERIT=v);
+  watch(mineOr('submissions'),v=>SUBS=v);watch(mineOr('attendance'),v=>ATT=v);watch(mineOr('fees'),v=>FEES=v);
+}
+
+function notices(){
+  $('#title').textContent='নোটিশ বোর্ড';
+  list('notices',[...NOTICES].reverse(),[['title','শিরোনাম'],['text','ঘোষণা','textarea']],['title'],
+    n=>[el('b',null,ar(n.title)),el('small',null,new Date(n.created).toLocaleDateString('bn-BD')),n.text&&el('div',{class:'pre'},ar(n.text))],'+ নতুন নোটিশ','কোনো নোটিশ নেই।');
+}
+
+// online exams
+const subOf=(e,uid=me.uid)=>SUBS.find(s=>s.id===uid+'_'+e.id);
+function onlineExams(){
+  const items=[...EXAMS].reverse().filter(e=>isAdmin||e.open||subOf(e));
+  main.append(el('h3',null,'অনলাইন পরীক্ষা'));
+  if(!items.length)main.append(el('p',{class:'mut'},'এখন কোনো অনলাইন পরীক্ষা নেই।'));
+  items.forEach(e=>{const s=!isAdmin&&subOf(e),n=SUBS.filter(x=>x.exam===e.id).length;
+    main.append(el('div',{class:'card'},el('b',null,ar(e.title)),el('small',null,[e.subject,'সময় '+bn(e.minutes)+' মিনিট','পূর্ণমান '+bn(e.total),isAdmin&&(e.open?'✅ চালু':'বন্ধ')].filter(Boolean).join(' · ')),
+      s&&s.marks!=null&&el('div',null,'প্রাপ্ত নম্বর: '+bn(s.marks)+'/'+bn(e.total)),
+      el('div',{class:'row'},isAdmin?[
+        el('button',{onclick:()=>go({p:'grade',id:e.id})},'উত্তরপত্র ('+bn(n)+')'),
+        el('button',{class:'ghost',onclick:()=>db.doc('exams/'+e.id).update({open:!e.open})},e.open?'পরীক্ষা বন্ধ করুন':'পরীক্ষা চালু করুন'),
+        el('button',{class:'ghost',onclick:async()=>{const q=await db.doc('examQuestions/'+e.id).get();go({p:'examEdit'});editing={...e,questions:q.exists?q.data().text:''};show()}},'সম্পাদনা'),
+        twoTap('মুছুন','danger',async()=>{await db.doc('exams/'+e.id).delete();await db.doc('examQuestions/'+e.id).delete()})
+      ]:el('button',{onclick:()=>go({p:'take',id:e.id})},s?(s.done?'আমার উত্তর দেখুন':'পরীক্ষা চালিয়ে যান'):'পরীক্ষায় অংশ নিন'))))});
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{go({p:'examEdit'});editing={};show()}},'+ নতুন অনলাইন পরীক্ষা'),
+    el('button',{class:'ghost',onclick:()=>{draft={subject:'',title:'',notes:'',practice:[],quiz:[{q:'',o:['','','',''],c:0}]};go({p:'edit'})}},'+ নতুন কুইজ')));
+}
+function examEdit(){
+  $('#title').textContent='অনলাইন পরীক্ষা তৈরি';
+  if(!editing){main.append(el('div',{class:'row'},el('button',{onclick:()=>history.back()},'ফিরে যান')));return}
+  main.append(form([['subject','বিষয়'],['title','পরীক্ষার নাম'],['minutes','সময় (মিনিট)'],['total','পূর্ণমান'],['questions','প্রশ্নপত্র (সব প্রশ্ন লিখুন)','textarea']],editing,async o=>{
+    const minutes=Math.round(toNum(o.minutes)),total=toNum(o.total),title=(o.title||'').trim(),text=(o.questions||'').trim();
+    if(!title||!text||!(minutes>0)||!(total>0))return 'নাম, সময়, পূর্ণমান ও প্রশ্নপত্র ঠিকভাবে দিন।';
+    const id=o.id||'e'+Date.now().toString(36);
+    await db.doc('examQuestions/'+id).set({text});
+    await db.doc('exams/'+id).set({title,subject:(o.subject||'').trim(),minutes,total,open:!!o.open,created:o.created||Date.now()});
+    view={p:'exams'};history.replaceState(view,'')}));
+}
+const ms=t=>t&&t.toMillis?t.toMillis():Number(t)||0;
+function take(){
+  $('#title').textContent='অনলাইন পরীক্ষা';
+  const e=EXAMS.find(x=>x.id===view.id),box=el('div');main.append(box);
+  if(!e){box.append(el('p',{class:'mut'},'পরীক্ষাটি পাওয়া যায়নি।'));return}
+  const ref=db.doc('submissions/'+me.uid+'_'+e.id);
+  const fail2=()=>box.replaceChildren(el('p',null,'লোড হয়নি। ইন্টারনেট দেখে আবার খুলুন।'));
+  (async()=>{
+    const snap=await ref.get(),s=snap.exists?snap.data():null;
+    if(!s){
+      box.append(el('h2',null,ar(e.title)),el('p',null,'সময় '+bn(e.minutes)+' মিনিট, পূর্ণমান '+bn(e.total)+'। শুরু করলে সময় চলতে থাকবে, পেজ বন্ধ করলেও থামবে না।'),
+        e.open?el('div',{class:'row'},twoTap('পরীক্ষা শুরু করুন','',async()=>{await ref.set({uid:me.uid,exam:e.id,startedAt:firebase.firestore.FieldValue.serverTimestamp(),answer:'',done:false,created:Date.now()});render()})):el('p',{class:'mut'},'পরীক্ষাটি বন্ধ আছে।'));
+      return}
+    const q=await db.doc('examQuestions/'+e.id).get(),end=ms(s.startedAt)+e.minutes*60000;
+    box.append(el('h2',null,ar(e.title)),el('div',{class:'card pre'},ar(q.exists?q.data().text:'')));
+    if(s.done||Date.now()>end+120000){
+      box.append(el('h3',null,'আমার উত্তর'),el('div',{class:'card pre'},ar(s.answer||'(কিছু লেখা হয়নি)')),
+        el('p',null,s.marks!=null?'প্রাপ্ত নম্বর: '+bn(s.marks)+'/'+bn(e.total):'জমা হয়েছে। নম্বর এখনো দেওয়া হয়নি।'),s.feedback&&el('p',{class:'pre'},ar('মন্তব্য: '+s.feedback))||'');return}
+    const key='ans:'+ref.path+me.uid+e.id,area=el('textarea',{rows:14,id:'answer','aria-label':'আমার উত্তর',placeholder:'এখানে উত্তর লিখুন…'});
+    let saved;try{saved=localStorage.getItem(key)}catch{}
+    area.value=saved??s.answer??'';
+    const clock=el('p',{class:'clock',role:'timer'}),msg=el('p',{role:'status'});let dirty=area.value!==(s.answer||''),sending=false;
+    area.oninput=()=>{dirty=true;try{localStorage.setItem(key,area.value)}catch{}};
+    const keep=async()=>{if(!dirty||sending)return;dirty=false;try{await ref.update({answer:area.value});msg.textContent='খসড়া সেভ হয়েছে।'}catch{dirty=true;msg.textContent='সেভ হচ্ছে না। ইন্টারনেট দেখুন।'}};
+    const submit=async()=>{if(sending)return;sending=true;area.disabled=true;msg.textContent='জমা হচ্ছে…';
+      try{await ref.update({answer:area.value,done:true,submittedAt:firebase.firestore.FieldValue.serverTimestamp()});clearInterval(timer);render()}
+      catch{sending=false;area.disabled=false;msg.textContent='জমা হয়নি। আবার চেষ্টা করুন।'}};
+    let tick=0,auto=false;
+    const run=()=>{if(!area.isConnected){clearInterval(timer);keep();return}
+      const left=Math.max(0,Math.round((end-Date.now())/1000));clock.textContent='⏱ বাকি সময়: '+bn(Math.floor(left/60))+':'+bn(String(left%60).padStart(2,'0'));
+      if(!left&&!auto){auto=true;submit()}else if(++tick%20===0)keep()};
+    box.append(clock,area,msg,el('div',{class:'row'},twoTap('উত্তর জমা দিন','',submit)));
+    const timer=setInterval(run,1000);run();
+  })().catch(fail2);
+}
+function grade(){
+  const e=EXAMS.find(x=>x.id===view.id);$('#title').textContent='উত্তরপত্র';
+  if(!e){main.append(el('p',{class:'mut'},'পরীক্ষাটি পাওয়া যায়নি।'));return}
+  const subs=SUBS.filter(s=>s.exam===e.id);
+  main.append(el('h2',null,ar(e.title)),el('div',{class:'row'},el('button',{class:'ghost',onclick:render},'তালিকা রিফ্রেশ')));
+  if(!subs.length)main.append(el('p',{class:'mut'},'এখনো কেউ অংশ নেয়নি।'));
+  subs.forEach(s=>{const mark=el('input',{type:'text',inputmode:'decimal','aria-label':'নম্বর',placeholder:'নম্বর (পূর্ণমান '+bn(e.total)+')'}),note=el('input',{type:'text','aria-label':'মন্তব্য',placeholder:'মন্তব্য (ঐচ্ছিক)'}),msg=el('p',{role:'status'});
+    mark.value=s.marks??'';note.value=s.feedback||'';
+    main.append(el('div',{class:'card'},el('b',null,ar(who(stu(s.uid)))),el('small',null,s.done?'জমা দিয়েছে':'জমা দেয়নি (খসড়া)'),
+      el('details',null,el('summary',null,'উত্তর দেখুন'),el('div',{class:'pre'},ar(s.answer||'(ফাঁকা)'))),mark,note,msg,
+      el('div',{class:'row'},el('button',{onclick:async()=>{const m=toNum(mark.value);if(!(m>=0&&m<=e.total)){msg.textContent='নম্বর ০ থেকে '+bn(e.total)+'-এর মধ্যে দিন।';return}
+        try{await db.doc('submissions/'+s.id).update({marks:m,feedback:note.value.trim()});
+          await db.doc('results/x'+s.id).set({uid:s.uid,exam:e.title,marks:String(m),total:String(e.total),student:who(stu(s.uid)),created:Date.now()});msg.textContent='নম্বর সেভ হয়েছে।'}catch{msg.textContent='সেভ হয়নি।'}}},'নম্বর দিন'))))});
+  const has=MERIT.some(m=>m.id===e.id);
+  main.append(el('div',{class:'row'},twoTap('মেধাতালিকা প্রকাশ করুন','',async()=>{
+      const rows=SUBS.filter(s=>s.exam===e.id&&s.marks!=null).map(s=>({name:who(stu(s.uid)),marks:s.marks})).sort((a,b)=>b.marks-a.marks);
+      if(!rows.length)throw 0;await db.doc('merit/'+e.id).set({title:e.title,total:e.total,rows,created:Date.now()});go({p:'merit'})}),
+    has&&twoTap('মেধাতালিকা সরান','danger',async()=>{await db.doc('merit/'+e.id).delete();render()})));
+}
+function merit(){
+  $('#title').textContent='মেধাতালিকা';
+  if(!MERIT.length)main.append(el('p',{class:'mut'},'এখনো কোনো মেধাতালিকা প্রকাশ হয়নি।'));
+  [...MERIT].reverse().forEach(m=>{let rank=0,last=null;
+    main.append(el('div',{class:'card'},el('b',null,ar(m.title)),el('ul',{class:'plain'},m.rows.map((r,i)=>{if(r.marks!==last){rank=i+1;last=r.marks}
+      return el('li',null,(rank<4?['🥇','🥈','🥉'][rank-1]:bn(rank)+'.')+' ',ar(r.name),' — '+bn(r.marks)+'/'+bn(m.total))}))))});
+}
+
+// attendance
+function attend(){
+  $('#title').textContent='হাজিরা';
+  attDate=attDate||today();attMonth=attMonth||today().slice(0,7);
+  if(isAdmin){
+    const marks={};main.append(...input('date',attDate,'তারিখ',v=>{attDate=v||today();render()}));
+    const list_=approvedStudents(),msg=el('p',{role:'status'});
+    if(!list_.length)main.append(el('p',{class:'mut'},'অনুমোদিত কোনো ছাত্র নেই।'));
+    list_.forEach(u=>{const old=ATT.find(a=>a.id===attDate+'_'+u.id),c=el('input',{type:'checkbox',class:'chk'});c.checked=old?old.present:false;marks[u.id]=c;
+      main.append(el('label',{class:'tick'},c,el('span',null,ar(who(u)))))});
+    if(list_.length)main.append(msg,el('div',{class:'row'},
+      el('button',{class:'ghost',onclick:()=>Object.values(marks).forEach(c=>c.checked=true)},'সবাই উপস্থিত'),
+      el('button',{onclick:async()=>{msg.textContent='সংরক্ষণ হচ্ছে…';try{for(const u of list_)await db.doc('attendance/'+attDate+'_'+u.id).set({uid:u.id,date:attDate,present:marks[u.id].checked,created:Date.now()});msg.textContent='হাজিরা সেভ হয়েছে।'}catch{msg.textContent='সেভ হয়নি। আবার চেষ্টা করুন।'}}},'হাজিরা সংরক্ষণ')));
+  }
+  main.append(el('h3',null,'মাসের হিসাব'),...input('month',attMonth,'মাস',v=>{attMonth=v||today().slice(0,7);render()}));
+  const rows=ATT.filter(a=>a.date.startsWith(attMonth));
+  const sum=r=>'উপস্থিত '+bn(r.filter(a=>a.present).length)+' দিন, অনুপস্থিত '+bn(r.filter(a=>!a.present).length)+' দিন';
+  if(isAdmin)approvedStudents().forEach(u=>main.append(el('div',{class:'card'},el('b',null,ar(who(u))),el('small',null,sum(rows.filter(a=>a.uid===u.id))))));
+  else{main.append(el('div',{class:'card'},sum(rows)));
+    [...rows].sort((a,b)=>b.date.localeCompare(a.date)).forEach(a=>main.append(el('div',{class:'card'},bn(a.date)+' — '+(a.present?'✅ উপস্থিত':'❌ অনুপস্থিত'))))}
+}
+
+// fees
+function fees(){
+  $('#title').textContent='বেতন / ফি';
+  feeMonth=feeMonth||today().slice(0,7);
+  if(isAdmin&&editing){
+    const sel=el('select',{id:'fs'},el('option',{value:''},'ছাত্র বাছাই করুন'),approvedStudents().map(u=>el('option',{value:u.id},who(u))));
+    sel.value=editing.uid||'';sel.onchange=()=>editing.uid=sel.value;
+    main.append(el('label',{for:'fs'},'ছাত্র/ছাত্রী'),sel,form([['amount','টাকার পরিমাণ'],['note','নোট (ঐচ্ছিক)']],editing,async o=>{
+      const amount=toNum(o.amount);if(!o.uid||!(amount>0))return 'ছাত্র ও টাকার পরিমাণ দিন।';
+      await db.doc('fees/f'+Date.now().toString(36)).set({uid:o.uid,month:feeMonth,amount,note:(o.note||'').trim(),paidOn:today(),created:Date.now()})}));
+    return}
+  main.append(...input('month',feeMonth,'মাস',v=>{feeMonth=v||today().slice(0,7);render()}));
+  const rows=FEES.filter(f=>f.month===feeMonth);
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={};show()}},'+ ফি জমা লিখুন')),el('p',null,'এ মাসে মোট আদায়: '+bn(rows.reduce((t,f)=>t+f.amount,0))+' টাকা'));
+  else if(!rows.length)main.append(el('p',{class:'mut'},'এ মাসে কোনো জমার হিসাব নেই।'));
+  rows.forEach(f=>main.append(el('div',{class:'card'},el('b',null,isAdmin?ar(who(stu(f.uid))):'জমা দেওয়া হয়েছে'),el('small',null,bn(f.paidOn)+(f.note?' · '+f.note:'')),el('div',null,bn(f.amount)+' টাকা'),isAdmin&&el('div',{class:'row'},delBtn('fees/'+f.id)))));
+  if(isAdmin){const due=approvedStudents().filter(u=>!rows.some(f=>f.uid===u.id));
+    if(due.length)main.append(el('h3',null,'যারা এ মাসে দেয়নি ('+bn(due.length)+')'),...due.map(u=>el('div',{class:'card'},ar(who(u)))))}
+}
+
+// password
+function passwordBox(){
+  const d={},msg=el('p',{role:'status'});
+  const a=field('বর্তমান পাসওয়ার্ড',d,'old'),b=field('নতুন পাসওয়ার্ড (অন্তত ৬ অক্ষর)',d,'neu');a[1].type=b[1].type='password';
+  return el('details',{class:'card'},el('summary',null,'পাসওয়ার্ড বদলান'),a,eye(a[1]),b,eye(b[1]),msg,el('div',{class:'row'},el('button',{onclick:async()=>{
+    if(!d.old||!d.neu||d.neu.length<6){msg.textContent='দুটি ঘর পূরণ করুন, নতুন পাসওয়ার্ড অন্তত ৬ অক্ষর।';return}
+    msg.textContent='অপেক্ষা করুন…';
+    try{const u=auth.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,d.old));await u.updatePassword(d.neu);msg.textContent='পাসওয়ার্ড বদলেছে।'}
+    catch{msg.textContent='হয়নি। বর্তমান পাসওয়ার্ড ঠিক আছে কি না দেখুন।'}}},'বদলান')));
+}
+// move records of a forgotten account to the student's new account
+function moveBox(to){
+  const others=STUDENTS.filter(u=>u.id!==me.uid&&u.id!==to.id);
+  const sel=el('select',{'aria-label':'পুরোনো অ্যাকাউন্ট'},el('option',{value:''},'পুরোনো অ্যাকাউন্ট বাছুন'),others.map(u=>el('option',{value:u.id},who(u)+' · '+loginName(u.login))));
+  const msg=el('p',{role:'status'});
+  return el('details',null,el('summary',null,'পাসওয়ার্ড ভুলে নতুন অ্যাকাউন্ট খুলেছে?'),el('p',{class:'mut'},'পুরোনো অ্যাকাউন্টের রেজাল্ট, হাজিরা ও ফি এই অ্যাকাউন্টে আসবে, পুরোনোটি বাতিল হবে।'),sel,msg,
+    el('div',{class:'row'},twoTap('রেকর্ড সরান','ghost',async()=>{const from=sel.value;if(!from){msg.textContent='আগে পুরোনো অ্যাকাউন্ট বাছুন।';throw 0}
+      for(const r of RESULTS.filter(r=>r.uid===from))await db.doc('results/'+r.id).update({uid:to.id});
+      for(const f of FEES.filter(f=>f.uid===from))await db.doc('fees/'+f.id).update({uid:to.id});
+      for(const a of ATT.filter(a=>a.uid===from)){const {id,...data}=a;await db.doc('attendance/'+a.date+'_'+to.id).set({...data,uid:to.id});await db.doc('attendance/'+id).delete()}
+      await db.doc('users/'+from).update({status:'blocked'});msg.textContent='রেকর্ড সরানো হয়েছে।'})));
+}
+// ---------- teachers, show password ----------
+let TEACHERS=[], USERS=[], isHead=false;
+function eye(i){const b=el('button',{type:'button',class:'ghost eye','aria-pressed':'false',onclick:()=>{const see=i.type==='password';i.type=see?'text':'password';b.textContent=see?'🙈 পাসওয়ার্ড লুকান':'👁 পাসওয়ার্ড দেখুন';b.setAttribute('aria-pressed',String(see))}},'👁 পাসওয়ার্ড দেখুন');return b}
+const splitStudents=()=>{STUDENTS=USERS.filter(u=>!TEACHERS.some(t=>t.id===u.id))};
+function watchRole(){db.doc('admins/'+me.uid).onSnapshot(s=>{if(s.exists!==isAdmin)location.reload()})}
+function teachers(){
+  $('#title').textContent='শিক্ষক প্যানেল';
+  const info_=t=>USERS.find(u=>u.id===t.id)||{};
+  TEACHERS.forEach(t=>{const u=info_(t);main.append(el('div',{class:'card'},el('b',null,ar(u.name||t.name||(t.id===me.uid?'আমি':'শিক্ষক'))),
+    el('small',null,(t.by?'সহকারী শিক্ষক':'প্রধান শিক্ষক')+(u.login?' · '+loginName(u.login):'')),u.mobile&&el('div',null,u.mobile),
+    isHead&&t.by&&el('div',{class:'row'},twoTap('শিক্ষক থেকে বাদ দিন','danger',async()=>{await db.doc('admins/'+t.id).delete()}))))});
+  if(!isHead){main.append(el('p',{class:'mut'},'শিক্ষক যোগ বা বাদ দিতে পারেন শুধু প্রধান শিক্ষক।'));return}
+  const sel=el('select',{id:'newt'},el('option',{value:''},'অ্যাকাউন্ট বাছাই করুন'),STUDENTS.filter(u=>u.id!==me.uid).map(u=>el('option',{value:u.id},who(u)+' · '+loginName(u.login))));
+  const msg=el('p',{role:'status'});
+  main.append(el('h3',null,'নতুন শিক্ষক যোগ'),el('p',{class:'mut'},'আগে তিনি অ্যাপে রেজিস্ট্রেশন করবেন, তারপর এখান থেকে বেছে নিন।'),el('label',{for:'newt'},'অ্যাকাউন্ট'),sel,msg,
+    el('div',{class:'row'},twoTap('শিক্ষক বানান','',async()=>{const id=sel.value;if(!id){msg.textContent='আগে অ্যাকাউন্ট বাছুন।';throw 0}
+      await db.doc('admins/'+id).set({role:'teacher',by:me.uid,name:(USERS.find(u=>u.id===id)||{}).name||'',created:Date.now()});render()})));
 }
 boot();
 </script>
