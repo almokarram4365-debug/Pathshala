@@ -42,6 +42,7 @@ td,th{border:1px solid var(--line);padding:3px 8px;text-align:center}
 ol{padding-left:22px}
 details{margin-top:18px}summary{cursor:pointer;color:var(--g);font-weight:700;padding:8px 0}
 label{display:block;margin:10px 0 4px;font-weight:600}
+[hidden]{display:none!important}#q{margin-bottom:10px}
 input,textarea,select{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .opt{display:block;width:100%;text-align:left;margin:6px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .opt.right{border-color:var(--g);background:var(--soft)}.opt.wrong{border-color:var(--bad);color:var(--bad)}
@@ -85,6 +86,31 @@ function saveScore(id,v){try{localStorage.setItem('score:'+me.uid+':'+id,JSON.st
 function render(){
   $('#back').hidden=view.p==='home';
   const f={profile,students,home,lectures,about,classes,exams,results,subject,lesson,edit,upload,pdf}[view.p]||home; main.replaceChildren(); f();
+  if(['students','lectures','subject','classes','exams','results'].includes(view.p)&&!editing)addSearch();
+}
+// search: ignores case, Arabic vowel marks, and Bengali vs English digits
+const Q={};
+const norm=t=>String(t).normalize('NFC').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\s+/g,' ').trim();
+const plainText=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent;
+const lessonText=l=>norm([l.subject,l.n?'লেকচার '+l.n:'',l.title,l.notes,plainText(l.lesson)].join(' '));
+function addSearch(){
+  const key=view.p+(view.s||''),page=view.p;
+  const box=el('input',{type:'search',id:'q',placeholder:'🔍 খুঁজুন…','aria-label':'খুঁজুন'});box.value=Q[key]||'';
+  const none=el('p',{class:'mut'},'কিছু পাওয়া যায়নি।'),found=el('div');
+  const kids=[...main.children];main.prepend(box);main.append(found,none);
+  const apply=()=>{Q[key]=box.value;const q=norm(box.value);let hits=0,head=null,headHits=0;
+    found.replaceChildren();
+    if(page==='lectures'){kids.forEach(k=>k.hidden=!!q);
+      if(q){lessons().filter(l=>lessonText(l).includes(q)).forEach(l=>found.append(el('button',{class:'card',onclick:()=>go({p:'lesson',id:l.id,t:'lesson'})},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),el('small',null,ar(l.subject)))));
+        FILES.filter(f=>norm(f.subject+' '+f.title).includes(q)).forEach(f=>found.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,'PDF · '+f.subject))));
+        hits=found.children.length}}
+    else{const close=()=>{if(head)head.hidden=!!q&&!headHits};
+      kids.forEach(k=>{if(k.tagName==='H3'){close();head=k;headHits=0}
+        else if(k.classList.contains('card')){const l=(page==='subject'||page==='exams')&&lessons().find(l=>l.id===k.dataset.lesson);
+          const ok=!q||(l?lessonText(l):norm(k.textContent)).includes(q);k.hidden=!ok;if(ok){hits++;headHits++}}});
+      close()}
+    none.hidden=!q||hits>0};
+  box.oninput=apply;apply();
 }
 function status(){
   if(false)return el('p',{class:'mut'},'এখানে নতুন লেকচার সংরক্ষণ করা যাচ্ছে না। claude.ai-তে সাইন ইন করে পেজটি খুলুন।');
@@ -142,7 +168,7 @@ function classes(){
 function exams(){
   $('#title').textContent='পরীক্ষা';
   for(const s of subjects()){const ls=lessons().filter(l=>l.subject===s&&(l.n||l.quiz.length));if(!ls.length)continue;
-    main.append(el('h3',null,ar(s)),...ls.map(l=>el('div',{class:'card'},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),el('div',{class:'row'},
+    main.append(el('h3',null,ar(s)),...ls.map(l=>el('div',{class:'card','data-lesson':l.id},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),el('div',{class:'row'},
       l.n&&el('button',{onclick:()=>go({p:'lesson',id:l.id,t:'exam'})},'লিখিত (৩০)'),l.quiz.length>0&&el('button',{class:'ghost',onclick:()=>go({p:'lesson',id:l.id,t:'quiz'})},'কুইজ')))))}
 }
 function results(){
@@ -180,14 +206,20 @@ const PF=[['name','নাম'],['father','পিতার নাম'],['mother',
 const info=u=>PF.map(([k,l])=>[el('small',null,l),el('div',null,ar(u[k]||'—'))]);
 function profile(){
   $('#title').textContent='প্রোফাইল';
-  if(editing){main.append(form(PF,editing,async o=>{const data=clean(o);if(!data)return 'সব ঘর পূরণ করুন।';await db.doc('users/'+me.uid).set(data);PROFILE=data}));return}
-  main.append(el('div',{class:'card'},info(PROFILE),el('small',null,'ইমেইল'),el('div',null,me.email)),
+  if(editing){main.append(form(PF,editing,async o=>{const data=clean(o);if(!data)return 'সব ঘর পূরণ করুন।';const d=own(data);await db.doc('users/'+me.uid).set(d);PROFILE=d}));return}
+  main.append(el('div',{class:'card'},info(PROFILE),el('small',null,'ইউজার নেম / ইমেইল'),el('div',null,loginName(me.email))),
     el('div',{class:'row'},el('button',{onclick:()=>{editing={...PROFILE};render()}},'সম্পাদনা')));
 }
+const STAT={approved:'✅ অনুমোদিত',blocked:'⛔ বাতিল',pending:'⏳ অপেক্ষায়'};
+function statusBtn(u,to,label,cls,confirm){let armed=!confirm;return el('button',{class:cls,onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='নিশ্চিত হলে আবার চাপুন';return}try{await db.doc('users/'+u.id).update({status:to})}catch{b.textContent='হয়নি, আবার চাপুন'}}},label)}
 function students(){
   $('#title').textContent='ছাত্র তালিকা';
-  main.append(el('p',{class:'mut'},'মোট '+bn(STUDENTS.length)+' জন'));
-  STUDENTS.forEach(u=>main.append(el('details',{class:'card'},el('summary',null,ar(who(u))),info(u))));
+  const list=STUDENTS.filter(u=>u.id!==me.uid),rank=u=>({approved:1,blocked:2}[u.status]||0);
+  main.append(el('p',{class:'mut'},'মোট '+bn(list.length)+' জন, অপেক্ষায় '+bn(list.filter(u=>!rank(u)).length)+' জন'));
+  [...list].sort((a,b)=>rank(a)-rank(b)).forEach(u=>main.append(el('div',{class:'card'},
+    el('b',null,ar(who(u))),el('small',null,(STAT[u.status]||STAT.pending)+(u.login?' · '+loginName(u.login):'')),
+    el('details',null,el('summary',null,'বিস্তারিত'),info(u)),
+    el('div',{class:'row'},u.status!=='approved'&&statusBtn(u,'approved','অনুমোদন দিন',''),u.status!=='blocked'&&statusBtn(u,'blocked','বাতিল করুন','danger',true)))));
 }
 const clean=o=>{const d={};for(const [k] of PF){d[k]=(o[k]||'').trim();if(!d[k])return null}return d};
 function lectures(){
@@ -199,30 +231,47 @@ function lectures(){
 function subject(){
   $('#title').textContent=view.s;
   for(const l of lessons().filter(l=>l.subject===view.s)){const sc=score(l.id);
-    main.append(el('button',{class:'card',onclick:()=>go({p:'lesson',id:l.id,t:'lesson'})},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),sc&&el('small',null,`কুইজে সেরা: ${bn(sc.s)}/${bn(sc.of)}`)))}
+    main.append(el('button',{class:'card','data-lesson':l.id,onclick:()=>go({p:'lesson',id:l.id,t:'lesson'})},el('b',null,ar((l.n?'লেকচার '+bn(l.n)+': ':'')+l.title)),sc&&el('small',null,`কুইজে সেরা: ${bn(sc.s)}/${bn(sc.of)}`)))}
   const files=FILES.filter(f=>f.subject===view.s);
   if(files.length)main.append(el('h3',null,'PDF ফাইল'),...files.map(f=>el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,'PDF'))));
   main.append(el('div',{class:'row'},addBtn(view.s),pdfBtn(view.s)));
 }
 const pdfBtn=subj=>isAdmin&&el('button',{class:'ghost',onclick:()=>{up={subject:subj&&subj!==SARF?subj:(subj||''),title:'',file:null};go({p:'upload'})}},'+ PDF যোগ করুন');
 let up=null;
+const CHUNK=700000,MAXPDF=5*1024*1024,PDFURL={};
 function upload(){
   if(!up||!isAdmin){view={p:'home'};return render()}
   $('#title').textContent='PDF যোগ করুন';
-  main.append(el('p',{class:'mut'},'PDF-টি Google Drive-এ রেখে "Anyone with the link" করে লিংক বসান।'),
-    form([['subject','বিষয়ের নাম'],['title','শিরোনাম'],['link','PDF-এর লিংক']],up,async o=>{
-      const subject=o.subject.trim(),title=o.title.trim(),link=https(o.link);
-      if(!subject||!title||!link)return 'তিনটি ঘরই পূরণ করুন।';
-      await db.doc('files/p'+Date.now().toString(36)).set({subject,title,link,created:Date.now()});
+  const pick=el('input',{type:'file',accept:'application/pdf,.pdf',id:'pdffile'});
+  pick.onchange=()=>up.file=pick.files[0]||null;
+  main.append(el('p',{class:'mut'},'ফোন থেকে PDF বাছুন (সর্বোচ্চ ৫ MB)। বড় ফাইল হলে Google Drive-এর লিংক দিন।'),
+    el('label',{for:'pdffile'},'PDF ফাইল'),pick,
+    form([['subject','বিষয়ের নাম'],['title','শিরোনাম'],['link','অথবা PDF-এর লিংক']],up,async o=>{
+      const subject=(o.subject||'').trim(),title=(o.title||'').trim(),file=o.file,link=https(o.link);
+      if(!subject||!title||(!file&&!link))return 'বিষয়, শিরোনাম এবং PDF ফাইল বা লিংক দিন।';
+      const id='p'+Date.now().toString(36),meta={subject,title,created:Date.now()};
+      if(file){
+        if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')return 'শুধু PDF ফাইল দিন।';
+        if(file.size>MAXPDF)return 'ফাইলটি ৫ MB-এর বেশি। Google Drive-এর লিংক দিন।';
+        const bytes=new Uint8Array(await file.arrayBuffer());meta.chunks=Math.ceil(bytes.length/CHUNK);
+        for(let i=0;i<meta.chunks;i++)await db.doc('files/'+id+'/chunks/'+i).set({data:firebase.firestore.Blob.fromUint8Array(bytes.slice(i*CHUNK,(i+1)*CHUNK))});
+      }else meta.link=link;
+      await db.doc('files/'+id).set(meta);
       up=null;view={p:'subject',s:subject};history.replaceState(view,'')}));
 }
+function saveLink(f){return el('p',null,el('a',{href:PDFURL[f.id],download:f.title+'.pdf'},'ফোনে সেভ করুন'))}
+function getBtn(f){return el('button',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='নামানো হচ্ছে…';
+  try{const parts=[];for(let i=0;i<f.chunks;i++)parts.push((await db.doc('files/'+f.id+'/chunks/'+i).get()).data().data.toUint8Array());
+    PDFURL[f.id]=URL.createObjectURL(new Blob(parts,{type:'application/pdf'}));b.replaceWith(saveLink(f))}
+  catch{b.disabled=false;b.textContent='হয়নি, আবার চাপুন'}}},'PDF ডাউনলোড')}
+function delPdf(f){let armed=false;return el('button',{class:'danger',onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='আবার চাপলে মুছে যাবে';return}
+  try{for(let i=0;i<(f.chunks||0);i++)await db.doc('files/'+f.id+'/chunks/'+i).delete();await db.doc('files/'+f.id).delete()}catch{b.textContent='মোছা যায়নি'}}},'মুছুন')}
 function pdf(){
   const f=FILES.find(x=>x.id===view.id);
   if(!f){main.append(el('p',{class:'mut'},'ফাইলটি পাওয়া যায়নি।'));return}
   $('#title').textContent=f.subject;
-  let armed=false;
-  main.append(el('h2',null,ar(f.title)),/^https:\/\//i.test(f.link||'')&&el('p',null,el('a',{href:f.link,target:'_blank',rel:'noopener'},'PDF খুলুন')),
-    isAdmin&&el('div',{class:'row'},delBtn('files/'+f.id)));
+  main.append(el('h2',null,ar(f.title)),f.chunks?(PDFURL[f.id]?saveLink(f):getBtn(f)):/^https:\/\//i.test(f.link||'')&&el('p',null,el('a',{href:f.link,target:'_blank',rel:'noopener'},'PDF খুলুন')),
+    isAdmin&&el('div',{class:'row'},delPdf(f)));
 }
 const https=v=>{v=(v||'').trim();if(v&&!/^https?:\/\//i.test(v))v='https://'+v;return v.replace(/^http:/i,'https:')};
 function lesson(){
@@ -299,11 +348,19 @@ function edit(){
 const plain=d=>({...d.data(),id:d.id});
 const byTime=(a,b)=>a.created-b.created;
 const fail=()=>{dbState='err'};
+function waiting(){
+  $('#title').textContent='অনুমোদন';$('#back').hidden=true;$('#out').hidden=false;
+  main.replaceChildren(el('div',{class:'card'},el('b',null,PROFILE.status==='blocked'?'আপনার প্রবেশ বাতিল করা হয়েছে।':'শিক্ষকের অনুমোদনের অপেক্ষায় আছেন।'),el('small',null,'ইউজার নেম / ইমেইল: '+loginName(me.email))));
+  const was=PROFILE.status;
+  db.doc('users/'+me.uid).onSnapshot(s=>{const n=s.exists?s.data().status:undefined;if(n!==was&&(n==='approved'||n==='blocked'))location.reload()});
+}
 async function startApp(){
+  if(!isAdmin&&PROFILE.status!=='approved')return waiting();
+  if(!isAdmin)db.doc('users/'+me.uid).onSnapshot(s=>{if(!s.exists||s.data().status!=='approved')location.reload()});
   try{const all=await (await fetch('lectures.json')).json();BUILT=all.map(l=>({...l,id:'sarf'+l.n,subject:SARF}))}
   catch{main.replaceChildren(el('p',null,'লেকচার লোড হয়নি। পেজটি আবার খুলুন।'));return}
   $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
-  const redraw=()=>{if(view.p!=='edit'&&!typing()&&view.p!=='upload'&&!(view.p==='lesson'&&view.t==='quiz'))render()};
+  const redraw=()=>{if(document.activeElement?.id!=='q'&&view.p!=='edit'&&!typing()&&view.p!=='upload'&&!(view.p==='lesson'&&view.t==='quiz'))render()};
   const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
   db.collection('lessons').onSnapshot(s=>{dbState='ok';MINE=s.docs.map(d=>({practice:[],quiz:[],...plain(d)})).sort(byTime);redraw()},()=>{fail();redraw()});
   watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
@@ -311,30 +368,35 @@ async function startApp(){
   if(isAdmin){watch(db.collection('users'),v=>STUDENTS=v);watch(db.collection('scores'),v=>SCORES=v)}
   db.doc('meta/about').onSnapshot(s=>{ABOUT=s.exists?s.data():{};redraw()},fail);
 }
-const ERR={'auth/email-already-in-use':'এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগ ইন করুন।','auth/invalid-email':'ইমেইল ঠিক নেই।','auth/weak-password':'পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন।','auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।','auth/network-request-failed':'ইন্টারনেট সংযোগ দেখুন।'};
+const ERR={'auth/email-already-in-use':'এই ইউজার নেম/ইমেইল আগেই ব্যবহৃত। লগ ইন করুন বা অন্যটি দিন।','auth/user-disabled':'এই অ্যাকাউন্ট বন্ধ করা হয়েছে।','auth/invalid-email':'ইমেইল ঠিক নেই।','auth/weak-password':'পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন।','auth/invalid-credential':'ইউজার নেম/ইমেইল বা পাসওয়ার্ড ভুল।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।','auth/network-request-failed':'ইন্টারনেট সংযোগ দেখুন।'};
 let registering=false;
+const DOMAIN='@amr-pathshala-5e616.firebaseapp.com';
+const toEmail=v=>{v=(v||'').trim().toLowerCase();if(v.includes('@'))return v;return v.length>=3&&v.length<=30&&/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(v)?v+DOMAIN:null};
+const loginName=e=>(e||'').replace(DOMAIN,'');
+const own=prof=>({...prof,login:me.email,status:PROFILE.status||'pending'});
 function screen(mode,data={},note=''){
   $('#title').textContent={login:'লগ ইন',register:'রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট',complete:'তথ্য পূরণ করুন'}[mode];
   $('#back').hidden=true;$('#out').hidden=mode!=='complete';
   const msg=el('p',{role:'alert'},note),fields=[];
   if(mode==='register'||mode==='complete')PF.forEach(([k,l])=>fields.push(...field(l,data,k)));
-  if(mode!=='complete'){const em=field('ইমেইল',data,'email');em[1].type='email';em[1].autocomplete='email';fields.push(...em)}
+  if(mode!=='complete'){const em=field('ইউজার নেম / নম্বর (ইংরেজিতে) বা ইমেইল',data,'email');em[1].autocomplete='username';em[1].setAttribute('autocapitalize','none');fields.push(...em)}
   if(mode==='login'||mode==='register'){const pw=field('পাসওয়ার্ড',data,'password');pw[1].type='password';pw[1].autocomplete=mode==='login'?'current-password':'new-password';fields.push(...pw)}
   const link=(m,t)=>el('button',{type:'button',class:'ghost',onclick:()=>screen(m)},t);
   const submit=el('button',{type:'submit'},{login:'লগ ইন',register:'রেজিস্ট্রেশন করুন',forgot:'রিসেট লিংক পাঠান',complete:'সংরক্ষণ করুন'}[mode]);
   const f=el('form',{novalidate:''},fields,msg,el('div',{class:'row'},submit,
     mode==='login'&&[link('register','নতুন রেজিস্ট্রেশন'),link('forgot','পাসওয়ার্ড ভুলে গেছি')],(mode==='register'||mode==='forgot')&&link('login','লগ ইনে ফিরুন')));
-  f.onsubmit=async e=>{e.preventDefault();const email=(data.email||'').trim(),pw=data.password||'',prof=clean(data);
+  f.onsubmit=async e=>{e.preventDefault();const email=toEmail(data.email),pw=data.password||'',prof=clean(data);
     if((mode==='register'||mode==='complete')&&!prof){msg.textContent='সব ঘর পূরণ করুন।';return}
-    if(mode!=='complete'&&!email){msg.textContent='ইমেইল দিন।';return}
+    if(mode!=='complete'&&!email){msg.textContent='ইউজার নেম অন্তত ৩টি ইংরেজি অক্ষর বা সংখ্যা দিন (ফাঁকা জায়গা ছাড়া), অথবা ইমেইল দিন।';return}
+    if(mode==='forgot'&&email.endsWith(DOMAIN)){msg.textContent='ইউজার নেমের পাসওয়ার্ড রিসেট করা যায় না। শিক্ষকের সাথে যোগাযোগ করুন।';return}
     submit.disabled=true;msg.textContent='অপেক্ষা করুন…';
     try{
       if(mode==='login')await auth.signInWithEmailAndPassword(email,pw);
       else if(mode==='forgot'){await auth.sendPasswordResetEmail(email);msg.textContent='অ্যাকাউন্ট থাকলে ইমেইলে রিসেট লিংক যাবে। Spam ফোল্ডারও দেখুন।';submit.disabled=false}
-      else if(mode==='complete'){await db.doc('users/'+me.uid).set(prof);PROFILE=prof;await startApp()}
+      else if(mode==='complete'){const d=own(prof);await db.doc('users/'+me.uid).set(d);PROFILE=d;await startApp()}
       else{registering=true;const c=await auth.createUserWithEmailAndPassword(email,pw);me=c.user;
-        try{await db.doc('users/'+me.uid).set(prof)}catch{registering=false;screen('complete',data,'তথ্য সেভ হয়নি। আবার চেষ্টা করুন।');return}
-        registering=false;PROFILE=prof;isAdmin=false;await startApp()}
+        PROFILE={};const d=own(prof);try{await db.doc('users/'+me.uid).set(d)}catch{registering=false;screen('complete',data,'তথ্য সেভ হয়নি। আবার চেষ্টা করুন।');return}
+        registering=false;PROFILE=d;isAdmin=false;await startApp()}
     }catch(err){registering=false;submit.disabled=false;msg.textContent=ERR[err.code]||'হয়নি। আবার চেষ্টা করুন।'}
   };
   main.replaceChildren(f);
