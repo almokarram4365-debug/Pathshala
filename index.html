@@ -61,6 +61,26 @@ progress{width:100%;height:12px;margin:6px 0;accent-color:var(--g)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat span,.stat b{display:block}
 .row input{flex:1;min-width:0;width:auto}
 .photo{display:block;max-width:100%;max-height:220px;border-radius:12px;margin:0 auto 8px}
+.banner{display:flex;gap:12px;align-items:center;background:linear-gradient(120deg,#0e4a5a,#14543a);color:#fff;border-radius:14px;padding:14px}
+.banner b{font-size:25px;display:block;line-height:1.3}.banner span{color:#f0d77a;letter-spacing:2px;font-size:13px}.banner small{display:block}
+.emblem{flex:none;width:64px;height:64px;border-radius:50%;background:#fff;border:3px solid #cdbb5a;display:flex;align-items:center;justify-content:center;font-size:34px}
+.ticker{display:flex;gap:8px;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);margin:8px 0;padding:6px 10px;overflow:hidden}
+.run{flex:1;overflow:hidden;white-space:nowrap;text-align:left}.run span{display:inline-block;padding-left:100%;animation:run 18s linear infinite}
+@keyframes run{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.run{white-space:normal}.run span{padding:0}}
+nav.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#1f2a44;border-radius:12px;padding:6px;margin-bottom:12px}
+nav.menu .card,nav.menu .card:last-child:nth-child(odd){grid-column:auto;background:transparent;color:#fff;border:0;border-radius:8px;padding:6px 2px;margin:0;font-size:13px;text-align:center}
+nav.menu .card:active{background:#c9a21c}nav.menu .ico{font-size:22px}
+.cover{display:block;width:100%;height:210px;object-fit:cover;border-radius:12px}.cap{text-align:center;color:var(--mut)}
+.just{text-align:justify}
+.sec{border-bottom:3px solid #3aa54a;margin:22px 0 10px}.sec span{display:inline-block;background:var(--g);color:var(--gt);padding:3px 12px;border-radius:8px 8px 0 0}
+.board{display:flex;gap:12px;align-items:center}.date{flex:none;width:56px;text-align:center;background:var(--g);color:var(--gt);border-radius:8px;padding:4px;font-size:13px}.date b{display:block;font-size:18px}
+.all{display:block;width:100%}
+.line{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:9px 4px}
+.calhead{display:flex;justify-content:space-between;align-items:center;background:#0e4a5a;color:#fff;border-radius:10px 10px 0 0;padding:6px}.calhead button{background:transparent;color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;background:var(--card);border:1px solid var(--line);padding:4px}.cal b{font-size:11px}
+.cal span:not(:empty){background:var(--soft);border-radius:6px;padding:4px 0}.cal span.now{outline:2px solid var(--g)}.cal span.ev{background:#c9a21c;color:#111;font-weight:700}
+footer{margin-top:24px;background:#0e4a5a;color:#fff;border-radius:14px;padding:16px;text-align:center}footer small{display:block;margin-top:8px;color:#f0d77a}
 </style>
 </head>
 <body>
@@ -82,7 +102,7 @@ function el(tag,props,...kids){const e=document.createElement(tag);for(const k i
   for(const c of kids.flat(Infinity))if(c!=null&&c!==false)e.append(c);return e}
 // user text: never markup; Arabic runs get the Arabic font
 function ar(text){const f=document.createDocumentFragment();String(text).split(/([\u0600-\u06FF]+(?: +[\u0600-\u06FF]+)*)/).forEach((s,i)=>{if(s)f.append(i%2?el('span',{class:'ar'},s):s)});return f}
-const subjects=()=>[...new Set(FILES.map(f=>f.subject))];
+const subjects=()=>[...new Set(FILES.map(f=>f.subject))].filter(x=>x!==FORMS);
 const num=t=>String(t).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
 const inOrder=a=>[...a].sort((x,y)=>num(x.title).localeCompare(num(y.title),'bn',{numeric:true}));
 function go(v){editing=null;view=v;history.pushState(v,'');render();scrollTo(0,0)}
@@ -91,8 +111,8 @@ $('#back').onclick=()=>history.back();
 
 function render(){
   $('#back').hidden=view.p==='home';
-  const f={profile,students,home,lectures,about,classes,exams,results,subject,upload,pdf,notices,merit,attend,fees,take,grade,examEdit,teachers,dash,work,workDo,mcqEdit,addStudent}[view.p]||home; main.replaceChildren(); f();
-  if(['students','lectures','subject','classes','exams','results','notices','merit','attend','fees','grade','teachers','dash','work','about'].includes(view.p)&&!editing)addSearch();
+  const f={profile,students,home,lectures,about,classes,exams,results,subject,upload,pdf,notices,merit,attend,fees,take,grade,examEdit,teachers,dash,work,workDo,mcqEdit,addStudent,lclass,lfolders,lfolder}[view.p]||home; main.replaceChildren(); f();
+  if(['students','lectures','subject','classes','exams','results','notices','merit','attend','fees','grade','teachers','dash','work','about','lclass','lfolders','lfolder'].includes(view.p)&&!editing)addSearch();
 }
 // search: ignores case, Arabic vowel marks, and Bengali vs English digits
 const Q={};
@@ -105,7 +125,7 @@ function addSearch(){
   const apply=()=>{Q[key]=box.value;const q=norm(box.value);let hits=0,head=null,headHits=0;
     found.replaceChildren();
     if(page==='lectures'){kids.forEach(k=>k.hidden=!!q);
-      if(q){inOrder(FILES.filter(f=>norm(f.subject+' '+f.title).includes(q))).forEach(f=>found.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,'PDF · '+f.subject))));
+      if(q){inOrder(FILES.filter(f=>f.subject!==FORMS&&norm(f.subject+' '+f.title).includes(q))).forEach(f=>found.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,'PDF · '+f.subject))));
         hits=found.children.length}}
     else{const close=()=>{if(head)head.hidden=!!q&&!headHits};
       kids.forEach(k=>{if(k.tagName==='H3'){close();head=k;headHits=0}
@@ -115,11 +135,63 @@ function addSearch(){
   box.oninput=apply;apply();
 }
 const MENU=[['dash','📊','ড্যাশবোর্ড','অগ্রগতি ও ইতিহাস'],['work','📒','বাড়ির কাজ','কাজ ও জমা'],['profile','👤','প্রোফাইল','আমার তথ্য'],['about','🏫','পরিচিতি','প্রতিষ্ঠান ও শিক্ষক সম্পর্কে'],['classes','🎥','ক্লাস','রুটিন ও ভিডিও ক্লাস'],['lectures','📚','লেকচার','PDF লেকচার'],['exams','📝','পরীক্ষা','লিখিত ও MCQ পরীক্ষা'],['results','🏆','রেজাল্ট','নম্বর ও ফলাফল'],['notices','📢','নোটিশ','ঘোষণা ও খবর'],['merit','🥇','মেধাতালিকা','পরীক্ষার ক্রম'],['attend','🗓️','হাজিরা','উপস্থিতির হিসাব'],['fees','💰','বেতন / ফি','জমার হিসাব']];
+let HOME={}, SLIDES=[], LINKS=[], EVENTS=[], calShift=0;
+const FORMS='ফরম ডাউনলোড';
 function home(){
   $('#title').textContent='আমার পাঠশালা';
-  const last=NOTICES[NOTICES.length-1];
-  if(last)main.append(el('button',{class:'card',onclick:()=>go({p:'notices'})},el('b',null,'📢 ',ar(last.title)),el('small',null,'নতুন নোটিশ, দেখতে চাপুন')));
-  main.append(el('div',{class:'menu'},MENU.concat(isAdmin?[['students','🧑‍🎓','ছাত্র তালিকা','রেজিস্ট্রেশন করা ছাত্র'],['teachers','👨‍🏫','শিক্ষক প্যানেল','শিক্ষক যোগ ও বাদ']]:[]).map(([p,i,n,d])=>el('button',{class:'card',onclick:()=>go({p})},el('span',{class:'ico','aria-hidden':'true'},i),el('b',null,n),el('small',null,d)))));
+  if(editing){
+    if(editing._col==='slides')main.append(entryForm([['name','ছবির শিরোনাম']]));
+    else if(editing._col==='links')main.append(form([['name','লিংকের নাম'],['link','ওয়েবসাইটের ঠিকানা']],editing,async o=>{const name=(o.name||'').trim(),link=https(o.link);if(!name||!link)return 'নাম ও ঠিকানা দিন।';await db.doc('links/l'+Date.now().toString(36)).set({name,link,created:Date.now()})}));
+    else if(editing._col==='events'){const [lab,inp]=input('date',editing.date||today(),'তারিখ',v=>editing.date=v);
+      main.append(lab,inp,form([['name','অনুষ্ঠান / ছুটি / পরীক্ষা']],editing,async o=>{const name=(o.name||'').trim();if(!name)return 'কী আছে লিখুন।';await db.doc('events/e'+Date.now().toString(36)).set({name,date:o.date||today(),created:Date.now()})}))}
+    else main.append(form([['arabic','আরবি নাম (ঐচ্ছিক)'],['tagline','নামের নিচের এক লাইন'],['heading','স্বাগত শিরোনাম'],['welcome','স্বাগত বক্তব্য / ইতিহাস','textarea']],editing,async o=>{const d={arabic:o.arabic||'',tagline:o.tagline||'',heading:o.heading||'',welcome:o.welcome||''};await db.doc('meta/home').set(d);HOME=d}));
+    return}
+  const section=t=>el('h3',{class:'sec'},el('span',null,t));
+  const add=(label,obj)=>isAdmin&&el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing=obj;show()}},label));
+  // banner
+  main.append(el('div',{class:'banner'},el('div',{class:'emblem','aria-hidden':'true'},'📖'),el('div',null,el('b',null,'আমার পাঠশালা'),HOME.arabic&&el('div',null,ar(HOME.arabic)),el('span',null,'AMAR PATHSHALA'),HOME.tagline&&el('small',null,ar(HOME.tagline)))));
+  const news=[...NOTICES].reverse();
+  if(news.length)main.append(el('button',{class:'ticker',onclick:()=>go({p:'notices'}),'aria-label':'নোটিশ দেখুন'},el('b',null,'নোটিশঃ'),el('span',{class:'run'},el('span',null,news.slice(0,5).map(n=>n.title).join('  ‖  ')))));
+  // menu bar
+  const items=[...MENU,...(isAdmin?[['students','🧑‍🎓','ছাত্র তালিকা'],['teachers','👨‍🏫','শিক্ষক প্যানেল']]:[])];
+  main.append(el('nav',{class:'menu'},items.map(([p,i,n])=>el('button',{class:'card',onclick:()=>go({p})},el('span',{class:'ico','aria-hidden':'true'},i),el('b',null,n)))));
+  // cover photos
+  const slides=SLIDES.filter(x=>/^data:image\//.test(x.photo||''));
+  if(slides.length){let n=0;const img=el('img',{class:'cover'}),cap=el('div',{class:'cap'});
+    const put=()=>{const x=slides[n%slides.length];img.src=x.photo;img.alt=x.name;cap.textContent=x.name};put();
+    main.append(el('div',null,img,cap));
+    if(slides.length>1){const t=setInterval(()=>{if(!img.isConnected)return clearInterval(t);n++;put()},4000)}}
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing={_col:'slides'};show()}},'+ ছবি যোগ করুন'),slides.map((x,i)=>twoTap('ছবি '+bn(i+1)+' মুছুন','danger',()=>db.doc('slides/'+x.id).delete()))));
+  // welcome
+  main.append(el('h2',null,ar(HOME.heading||'আমার পাঠশালায় আপনাকে স্বাগতম')),HOME.welcome&&el('div',{class:'pre just'},ar(HOME.welcome))||'',add('স্বাগত অংশ সম্পাদনা',{...HOME})||'');
+  if(STAFF.length){const t=STAFF[0];main.append(section('প্রধান শিক্ষক'),el('div',{class:'card mid'},/^data:image\//.test(t.photo||'')&&el('img',{class:'photo',src:t.photo,alt:t.name}),el('b',null,ar(t.name)),t.post&&el('small',null,t.post),t.text&&el('div',null,ar(t.text))))}
+  // notice board
+  main.append(section('নোটিশ বোর্ড'));
+  if(!news.length)main.append(el('p',{class:'mut'},'কোনো নোটিশ নেই।'));
+  news.slice(0,5).forEach(n=>{const d=new Date(n.created);main.append(el('button',{class:'card board',onclick:()=>go({p:'notices'})},el('span',{class:'date'},el('b',null,d.toLocaleDateString('bn-BD',{day:'numeric'})),d.toLocaleDateString('bn-BD',{month:'short'})),el('span',null,ar(n.title))))});
+  if(news.length)main.append(el('button',{class:'all',onclick:()=>go({p:'notices'})},'সমস্ত নোটিশ দেখুন »'));
+  // downloads
+  main.append(section('ফরম ডাউনলোড'));
+  const forms=FILES.filter(f=>f.subject===FORMS);
+  if(!forms.length)main.append(el('p',{class:'mut'},'কোনো ফরম নেই।'));
+  forms.forEach(f=>main.append(el('button',{class:'line',onclick:()=>go({p:'pdf',id:f.id})},'📎 ',ar(f.title))));
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{up={subject:FORMS};go({p:'upload'})}},'+ ফরম যোগ করুন')));
+  // calendar
+  main.append(section('একাডেমিক ক্যালেন্ডার'));
+  const first=new Date();first.setDate(1);first.setMonth(first.getMonth()+calShift);
+  const y=first.getFullYear(),m=first.getMonth(),key=y+'-'+String(m+1).padStart(2,'0'),days=new Date(y,m+1,0).getDate(),start=(first.getDay()+1)%7;
+  const ev=EVENTS.filter(e=>e.date.startsWith(key)).sort((a,b)=>a.date.localeCompare(b.date));
+  const cells=[...'শনি রবি সোম মঙ্গল বুধ বৃহঃ শুক্র'.split(' ').map(d=>el('b',null,d)),...Array.from({length:start},()=>el('span')),...Array.from({length:days},(_,i)=>{const date=key+'-'+String(i+1).padStart(2,'0');return el('span',{class:(ev.some(e=>e.date===date)?'ev ':'')+(date===today()?'now':'')},bn(i+1))})];
+  main.append(el('div',{class:'calhead'},el('button',{onclick:()=>{calShift--;render()}},'‹ আগের'),el('b',null,first.toLocaleDateString('bn-BD',{month:'long',year:'numeric'})),el('button',{onclick:()=>{calShift++;render()}},'পরের ›')),el('div',{class:'cal'},cells));
+  ev.forEach(e=>main.append(el('div',{class:'line'},bn(+e.date.slice(8))+' তারিখ: ',ar(e.name),isAdmin&&el('div',null,twoTap('মুছুন','danger',()=>db.doc('events/'+e.id).delete())))));
+  if(isAdmin)main.append(add('+ ক্যালেন্ডারে যোগ করুন',{_col:'events'}));
+  // links
+  main.append(section('গুরুত্বপূর্ণ লিংক'));
+  if(!LINKS.length)main.append(el('p',{class:'mut'},'কোনো লিংক নেই।'));
+  LINKS.forEach(l=>main.append(el('div',{class:'line'},/^https:\/\//i.test(l.link)&&el('a',{href:l.link,target:'_blank',rel:'noopener'},'🔗 ',l.name),isAdmin&&el('div',null,twoTap('মুছুন','danger',()=>db.doc('links/'+l.id).delete())))));
+  if(isAdmin)main.append(add('+ লিংক যোগ করুন',{_col:'links'}));
+  // footer
+  main.append(el('footer',null,el('b',null,'আমার পাঠশালা'),ABOUT.name&&el('div',null,ABOUT.name),ABOUT.teacher&&el('div',null,ABOUT.teacher),ABOUT.contact&&el('div',null,'📞 '+ABOUT.contact),el('small',null,'© '+bn(new Date().getFullYear())+' Amar Pathshala')));
 }
 let ABOUT={}, CLASSES=[], RESULTS=[], editing=null;
 const typing=()=>editing!==null;
@@ -128,7 +200,7 @@ function form(fields,obj,onSave){
   const one=([k,label,tag])=>{if(tag!=='file')return field(label,obj,k,tag||'input',tag?5:0);
     const i=el('input',{type:'file',id:'f-'+k,accept:'video/mp4,video/webm,.mp4,.webm'});i.onchange=()=>obj[k]=i.files[0]||null;
     return [el('label',{for:'f-'+k},label),i,el('small',{class:'mut'},obj.video?'আগের ভিডিও আছে; নতুন ফাইল দিলে বদলে যাবে।':obj[k]?'বাছাই করা: '+obj[k].name:'')]};
-  return el('div',{class:'card'},fields.map(one),msg,el('div',{class:'row'},
+  return el('div',{class:'card'},fields===PF?pfFields(obj):fields.map(one),msg,el('div',{class:'row'},
     el('button',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;msg.textContent='সংরক্ষণ হচ্ছে…';try{const m=await onSave(obj);if(m){msg.textContent=m;b.disabled=false;return}editing=null;render()}catch{b.disabled=false;msg.textContent='সংরক্ষণ হয়নি। আবার চেষ্টা করুন।'}}},'সংরক্ষণ করুন'),
     el('button',{class:'ghost',onclick:()=>{if(view.p==='upload')return history.back();editing=null;render()}},'বাতিল')));
 }
@@ -180,7 +252,7 @@ function results(){
     isAdmin&&el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing={...r};render();scrollTo(0,0)}},'সম্পাদনা'),delBtn('results/'+r.id)))));
   if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={};render();scrollTo(0,0)}},'+ রেজাল্ট যোগ করুন')));
 }
-const who=u=>[u.name||'অজানা',u.class&&'শ্রেণি '+u.class,u.roll&&'রোল '+u.roll].filter(Boolean).join(' · ');
+const who=u=>[u.name||'অজানা',u.class&&'শ্রেণি '+u.class,u.group,u.roll&&'রোল '+u.roll].filter(Boolean).join(' · ');
 function resultForm(){
   const sel=el('select',{id:'stu'},el('option',{value:''},'ছাত্র বাছাই করুন'),STUDENTS.map(u=>el('option',{value:u.id},who(u))));
   sel.value=editing.uid||'';sel.onchange=()=>editing.uid=sel.value;
@@ -189,7 +261,7 @@ function resultForm(){
     const {id:old,...data}=o;data.student=who(STUDENTS.find(u=>u.id===o.uid)||{});data.created=data.created||Date.now();
     await db.doc('results/'+(old||'r'+Date.now().toString(36))).set(data)}));
 }
-const PF=[['name','নাম'],['father','পিতার নাম'],['mother','মাতার নাম'],['mobile','মোবাইল নম্বর'],['institution','প্রতিষ্ঠান'],['class','শ্রেণি'],['roll','রোল']];
+const PF=[['name','নাম'],['father','পিতার নাম'],['mother','মাতার নাম'],['gender','বালক / বালিকা'],['dob','জন্ম তারিখ'],['class','শ্রেণি'],['group','বিভাগ'],['roll','রোল'],['institution','প্রতিষ্ঠান'],['mobile','মোবাইল নম্বর'],['guardian','অভিভাবকের মোবাইল'],['address','ঠিকানা'],['blood','রক্তের গ্রুপ (ঐচ্ছিক)']];
 const info=u=>PF.map(([k,l])=>[el('small',null,l),el('div',null,ar(u[k]||'—'))]);
 function profile(){
   $('#title').textContent='প্রোফাইল';
@@ -202,7 +274,7 @@ function profile(){
     el('div',null,el('h2',null,ar(PROFILE.name||'আমার নাম'),(isAdmin||PROFILE.status==='approved')?' ✅':''),
       el('b',null,'ID: '+(PROFILE.sid||'এখনো দেওয়া হয়নি')),
       since&&el('div',null,'সদস্য: '+new Date(since).toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'})),
-      el('div',null,isAdmin?(isHead?'প্রধান শিক্ষক':'শিক্ষক'):'শ্রেণি: '+(PROFILE.class||'—')+' · রোল: '+(PROFILE.roll||'—')),
+      el('div',null,isAdmin?(isHead?'প্রধান শিক্ষক':'শিক্ষক'):'শ্রেণি: '+(PROFILE.class||'—')+(PROFILE.group?' ('+PROFILE.group+')':'')+' · রোল: '+(PROFILE.roll||'—')),
       PROFILE.institution&&el('div',null,ar(PROFILE.institution)),
       el('div',null,'লগইন: '+loginName(me.email)))),
     el('div',{class:'row center'},el('button',{class:'ghost',onclick:()=>{editing={...PROFILE};render()}},'✏️ প্রোফাইল সম্পাদনা'),
@@ -249,20 +321,7 @@ function students(){
     el('details',null,el('summary',null,'বিস্তারিত'),info(u)),secretLine(u),u.status==='approved'&&moveBox(u),
     el('div',{class:'row'},u.status!=='approved'&&statusBtn(u,'approved','অনুমোদন দিন',''),u.status!=='blocked'&&statusBtn(u,'blocked','বাতিল করুন','danger',true)))));
 }
-const clean=o=>{const d={};for(const [k] of PF){d[k]=(o[k]||'').trim();if(!d[k])return null}return d};
-function lectures(){
-  $('#title').textContent='লেকচার';
-  for(const s of subjects()){const n=FILES.filter(f=>f.subject===s).length;
-    main.append(el('button',{class:'card',onclick:()=>go({p:'subject',s})},el('b',null,ar(s)),el('small',null,bn(n)+'টি PDF লেকচার')))}
-  if(!FILES.length)main.append(el('p',{class:'mut'},isAdmin?'এখনো কোনো লেকচার নেই। নিচের বোতামে PDF যোগ করুন।':'এখনো কোনো লেকচার যোগ করা হয়নি।'));
-  main.append(el('div',{class:'row'},pdfBtn()));
-}
-function subject(){
-  $('#title').textContent=view.s;
-  const done=myProg().done||[];
-  inOrder(FILES.filter(f=>f.subject===view.s)).forEach(f=>main.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,done.includes(f.id)?'✅ পড়া শেষ':'PDF'))));
-  main.append(el('div',{class:'row'},pdfBtn(view.s)));
-}
+const clean=o=>{const d={};for(const [k] of PF){d[k]=(o[k]||'').trim();if(k==='class')d[k]=gradeOf(d[k]);if(!d[k]&&!OPTIONAL.includes(k))return null}if(!GROUPED.includes(d.class))d.group='';else if(!d.group)return null;return d};
 const pdfBtn=subj=>isAdmin&&el('button',{class:'ghost',onclick:()=>{up={subject:subj&&subj!==SARF?subj:(subj||''),title:'',file:null};go({p:'upload'})}},'+ PDF যোগ করুন');
 let up=null;
 const CHUNK=700000,MAXPDF=5*1024*1024,PDFURL={};
@@ -273,7 +332,7 @@ function upload(){
   pick.onchange=()=>up.files=[...pick.files];
   main.append(el('p',{class:'mut'},'ফোন থেকে এক বা একাধিক PDF বাছুন (প্রতিটি সর্বোচ্চ ৫ MB)। একাধিক বাছলে ফাইলের নামই শিরোনাম হবে। বড় ফাইল হলে Google Drive-এর লিংক দিন।'),
     el('label',{for:'pdffile'},'PDF ফাইল'),pick,
-    form([['subject','বিষয়ের নাম'],['title','শিরোনাম'],['link','অথবা PDF-এর লিংক']],up,async o=>{
+    form([...(up.subject?[]:[['subject','বিষয়ের নাম']]),['title','শিরোনাম'],['link','অথবা PDF-এর লিংক']],up,async o=>{
       const subject=(o.subject||'').trim(),title=(o.title||'').trim(),files=o.files||[],link=https(o.link);
       if(!subject||(!files.length&&!link))return 'বিষয় এবং PDF ফাইল বা লিংক দিন।';
       if(files.length<2&&!title)return 'শিরোনাম দিন।';
@@ -282,12 +341,12 @@ function upload(){
         if(f.size>MAXPDF)return f.name+': ফাইলটি ৫ MB-এর বেশি।'}
       let n=0;
       for(const file of files.length?files:[null]){
-        const id='p'+Date.now().toString(36)+(n++),meta={subject,title:files.length>1?file.name.replace(/\.pdf$/i,''):title,created:Date.now()};
+        const id='p'+Date.now().toString(36)+(n++),meta={subject,title:files.length>1?file.name.replace(/\.pdf$/i,''):title,created:Date.now(),...(up.folder?{folder:up.folder}:{})};
         if(file){const bytes=new Uint8Array(await file.arrayBuffer());meta.chunks=Math.ceil(bytes.length/CHUNK);
           for(let i=0;i<meta.chunks;i++)await db.doc('files/'+id+'/chunks/'+i).set({data:firebase.firestore.Blob.fromUint8Array(bytes.slice(i*CHUNK,(i+1)*CHUNK))});
         }else meta.link=link;
         await db.doc('files/'+id).set(meta)}
-      up=null;view={p:'subject',s:subject};history.replaceState(view,'')}));
+      const to=up.folder?{p:'lfolder',id:up.folder}:subject===FORMS?{p:'home'}:{p:'subject'};up=null;view=to;history.replaceState(view,'')}));
 }
 function saveLink(f){return el('p',null,el('a',{href:PDFURL[f.id],download:f.title+'.pdf'},'ফোনে সেভ করুন'))}
 function getBtn(f){return el('button',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='নামানো হচ্ছে…';
@@ -301,7 +360,7 @@ function pdf(){
   if(!f){main.append(el('p',{class:'mut'},'ফাইলটি পাওয়া যায়নি।'));return}
   $('#title').textContent=f.subject;
   main.append(el('h2',null,ar(f.title)),f.chunks?(PDFURL[f.id]?saveLink(f):getBtn(f)):/^https:\/\//i.test(f.link||'')&&el('p',null,el('a',{href:f.link,target:'_blank',rel:'noopener'},'PDF খুলুন')),
-    doneBtn(f),isAdmin&&el('div',{class:'row'},delPdf(f)));
+    f.subject===FORMS?'':doneBtn(f),moveFile(f),isAdmin&&el('div',{class:'row'},delPdf(f)));
 }
 const https=v=>{v=(v||'').trim();if(v&&!/^https?:\/\//i.test(v))v='https://'+v;return v.replace(/^http:/i,'https:')};
 function field(label,obj,key,tag='input',rows){const id='f'+Math.random().toString(36).slice(2);const i=el(tag,{id,...(rows?{rows}:{})});i.value=obj[key]||'';i.oninput=()=>obj[key]=i.value;return [el('label',{for:id},label),i]}
@@ -321,7 +380,7 @@ async function startApp(){
   $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
   const redraw=()=>{if(document.activeElement?.id!=='q'&&!typing()&&!['upload','take','grade','attend','examEdit','profile','workDo','mcqEdit','addStudent'].includes(view.p))render()};
   const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
-  watchMore(watch);watchStep1(watch);watch(db.collection('intro'),v=>INTRO=v);watch(db.collection('staff'),v=>STAFF=v);watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
+  watchMore(watch);watchStep1(watch);watch(db.collection('folders'),v=>FOLDERS=v);watch(db.collection('slides'),v=>SLIDES=v);watch(db.collection('links'),v=>LINKS=v);watch(db.collection('events'),v=>EVENTS=v);db.doc('meta/home').onSnapshot(d=>{HOME=d.exists?d.data():{};redraw()},fail);watch(db.collection('intro'),v=>INTRO=v);watch(db.collection('staff'),v=>STAFF=v);watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
   watch(isAdmin?db.collection('results'):db.collection('results').where('uid','==',me.uid),v=>RESULTS=v);
   if(isAdmin){watch(db.collection('users'),v=>{USERS=v;splitStudents()});watch(db.collection('admins'),v=>{TEACHERS=v;splitStudents()});watch(db.collection('scores'),v=>SCORES=v);watch(db.collection('secrets'),v=>SECRETS=v)}
   db.doc('meta/about').onSnapshot(s=>{ABOUT=s.exists?s.data():{};redraw()},fail);
@@ -336,7 +395,7 @@ function screen(mode,data={},note=''){
   $('#title').textContent={login:'লগ ইন',register:'রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট',complete:'তথ্য পূরণ করুন'}[mode];
   $('#back').hidden=true;$('#out').hidden=mode!=='complete';
   const msg=el('p',{role:'alert'},note),fields=[];
-  if(mode==='register'||mode==='complete')PF.forEach(([k,l])=>fields.push(...field(l,data,k)));
+  if(mode==='register'||mode==='complete')fields.push(...pfFields(data));
   if(mode!=='complete'){const em=field('ইউজার নেম / নম্বর (ইংরেজিতে) বা ইমেইল',data,'email');em[1].autocomplete='username';em[1].setAttribute('autocapitalize','none');fields.push(...em)}
   if(mode==='login'||mode==='register'){const pw=field('পাসওয়ার্ড',data,'password');pw[1].type='password';pw[1].autocomplete=mode==='login'?'current-password':'new-password';fields.push(...pw,eye(pw[1]))}
   const link=(m,t)=>el('button',{type:'button',class:'ghost',onclick:()=>screen(m)},t);
@@ -590,7 +649,7 @@ function doneBtn(l){
 const meter=(a,b)=>el('progress',{max:b||1,value:a,'aria-label':'অগ্রগতি'});
 function dash(){
   $('#title').textContent=isAdmin?'অগ্রগতি':'আমার ড্যাশবোর্ড';
-  const all=FILES,count=p=>all.filter(l=>(p.done||[]).includes(l.id)).length;
+  const all=FILES.filter(f=>f.subject!==FORMS&&forMe(f)),count=p=>all.filter(l=>(p.done||[]).includes(l.id)).length;
   if(isAdmin){
     const list_=approvedStudents();
     main.append(el('p',{class:'mut'},'মোট ছাত্র '+bn(list_.length)+' · শিক্ষক '+bn(TEACHERS.length)+' · লেকচার '+bn(all.length)+' · পরীক্ষা '+bn(EXAMS.length)));
@@ -601,7 +660,7 @@ function dash(){
   const p=myProg(),n=count(p),last=all.find(l=>l.id===p.last);
   main.append(el('div',{class:'card'},el('b',null,'মোট অগ্রগতি: '+bn(Math.round(n*100/(all.length||1)))+'%'),meter(n,all.length),el('small',null,'সম্পন্ন '+bn(n)+', বাকি '+bn(all.length-n))));
   if(last)main.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:last.id})},el('b',null,'▶ যেখানে ছিলেন'),el('small',null,ar(last.title))));
-  for(const s of subjects()){const ls=all.filter(l=>l.subject===s);if(!ls.length)continue;const k=ls.filter(l=>(p.done||[]).includes(l.id)).length;
+  for(const s of [...new Set(all.map(f=>f.subject))]){const ls=all.filter(l=>l.subject===s);if(!ls.length)continue;const k=ls.filter(l=>(p.done||[]).includes(l.id)).length;
     main.append(el('div',{class:'card'},el('b',null,ar(s)),meter(k,ls.length),el('small',null,bn(k)+'/'+bn(ls.length)+' লেকচার')))}
   const pending=WORKS.filter(w=>!DONEWORK.some(d=>d.assignment===w.id)).length;
   main.append(el('button',{class:'card',onclick:()=>go({p:'work'})},el('b',null,'📒 বাকি বাড়ির কাজ: '+bn(pending))));
@@ -726,7 +785,7 @@ function addStudent(){
   if(!isAdmin){view={p:'home'};return render()}
   if(lastMade)main.append(el('div',{class:'card'},el('b',null,'✅ অ্যাকাউন্ট খোলা হয়েছে: ',ar(lastMade.name)),el('div',null,'ইউজার নেম: '+lastMade.user),el('div',null,'পাসওয়ার্ড: '+lastMade.pw)));
   const msg=el('p',{role:'alert'});
-  main.append(el('p',{class:'mut'},'পাসওয়ার্ড অ্যাপ নিজে বানাবে।'),el('div',{class:'card'},[['user','ইউজার নেম / নম্বর (ইংরেজিতে)'],['sid','ছাত্রের ID'],...PF].map(([k,l])=>field(l,newStu,k)),msg,el('div',{class:'row'},el('button',{onclick:async e=>{
+  main.append(el('p',{class:'mut'},'পাসওয়ার্ড অ্যাপ নিজে বানাবে।'),el('div',{class:'card'},[['user','ইউজার নেম / নম্বর (ইংরেজিতে)'],['sid','ছাত্রের ID']].map(([k,l])=>field(l,newStu,k)),pfFields(newStu),msg,el('div',{class:'row'},el('button',{onclick:async e=>{
     const b=e.currentTarget,d=clean(newStu),email=toEmail(newStu.user),sid=(newStu.sid||'').trim().toUpperCase();
     if(!email||!email.endsWith(DOMAIN)){msg.textContent='ইউজার নেম অন্তত ৩টি ইংরেজি অক্ষর বা সংখ্যা দিন, ফাঁকা জায়গা ছাড়া।';return}
     if(!d){msg.textContent='ছাত্রের সব তথ্য পূরণ করুন।';return}
@@ -770,6 +829,78 @@ function entries(col,items,addLabel){
     it.post&&el('small',null,it.post),it.mobile&&el('div',null,el('a',{href:'tel:'+it.mobile.replace(/[^0-9+০-৯]/g,'')},it.mobile)),it.text&&el('div',{class:'pre'},ar(it.text)),
     isAdmin&&el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing={...it,_col:col};show()}},'সম্পাদনা'),delBtn(col+'/'+it.id)))));
   if(isAdmin&&addLabel)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={_col:col};show()}},addLabel)));
+}
+// ---------- classes, groups, subject folders, full student profile ----------
+const GRADES=['চতুর্থ','পঞ্চম','ষষ্ঠ','সপ্তম','অষ্টম','নবম','দশম','আলিম'];
+const GROUPS=['বিজ্ঞান','মানবিক','ব্যবসা'], GROUPED=['নবম','দশম','আলিম'];
+const OPTIONS={class:GRADES,group:GROUPS,gender:['বালক','বালিকা'],blood:['A+','A-','B+','B-','O+','O-','AB+','AB-']};
+const OPTIONAL=['blood','group'];
+const gradeOf=v=>{v=(v||'').trim();if(GRADES.includes(v))return v;const n=parseInt(v.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)),10);return n>=4&&n<=10?GRADES[n-4]:''};
+function pfFields(obj){
+  let groupBox;
+  return PF.map(([k,l])=>{const id='pf-'+k;let i;
+    if(OPTIONS[k]){i=el('select',{id},el('option',{value:''},'বাছাই করুন'),OPTIONS[k].map(v=>el('option',{value:v},v)));i.value=k==='class'?gradeOf(obj[k]):obj[k]||''}
+    else{i=el('input',{id,type:k==='dob'?'date':k==='mobile'||k==='guardian'?'tel':'text'});i.value=obj[k]||''}
+    i.oninput=i.onchange=()=>{obj[k]=i.value;if(k==='class')groupBox.hidden=!GROUPED.includes(i.value)};
+    const box=el('div',null,el('label',{for:id},l),i);
+    if(k==='group'){groupBox=box;box.hidden=!GROUPED.includes(gradeOf(obj.class))}
+    return box});
+}
+let FOLDERS=[];
+const foldersOf=(c,g)=>inOrder(FOLDERS.filter(f=>f.cls===c&&(f.group||'')===(g||'')).map(f=>({...f,title:f.name})));
+const filesIn=id=>FILES.filter(f=>f.folder===id);
+const loose=()=>FILES.filter(f=>f.subject!==FORMS&&!FOLDERS.some(d=>d.id===f.folder));
+const forMe=f=>{if(isAdmin)return true;const d=FOLDERS.find(x=>x.id===f.folder);return !d||(d.cls===gradeOf(PROFILE.class)&&(!d.group||d.group===PROFILE.group))};
+const tile=(title,sub,v)=>el('button',{class:'card',onclick:()=>go(v)},el('b',null,title),el('small',null,sub));
+const countIn=(c,g)=>FOLDERS.filter(f=>f.cls===c&&(g===undefined||(f.group||'')===g)).reduce((n,f)=>n+filesIn(f.id).length,0);
+function lectures(){
+  $('#title').textContent='লেকচার';
+  const mine=isAdmin?'':gradeOf(PROFILE.class);
+  [...GRADES].sort((a,b)=>(b===mine)-(a===mine)).forEach(c=>main.append(tile(c+' শ্রেণি'.repeat(c!=='আলিম'),(c===mine?'⭐ আমার শ্রেণি · ':'')+(GROUPED.includes(c)?'৩টি বিভাগ':bn(FOLDERS.filter(f=>f.cls===c).length)+'টি বিষয়')+' · '+bn(countIn(c))+'টি PDF',{p:'lclass',c})));
+  if(loose().length)main.append(tile('অন্যান্য PDF',bn(loose().length)+'টি, কোনো ফোল্ডারে নেই',{p:'subject'}));
+}
+function lclass(){
+  if(!GROUPED.includes(view.c))return folderList(view.c,'');
+  $('#title').textContent=view.c;
+  const mine=!isAdmin&&gradeOf(PROFILE.class)===view.c?PROFILE.group:'';
+  GROUPS.forEach(g=>main.append(tile(g+' বিভাগ',(g===mine?'⭐ আমার বিভাগ · ':'')+bn(foldersOf(view.c,g).length)+'টি বিষয়',{p:'lfolders',c:view.c,g})));
+}
+function lfolders(){folderList(view.c,view.g)}
+function folderList(c,g){
+  $('#title').textContent=c+(g?' · '+g:'');
+  if(editing){main.append(form([['name','বিষয়ের নাম (ফোল্ডার)']],editing,async o=>{const name=(o.name||'').trim();if(!name)return 'বিষয়ের নাম দিন।';
+    if(foldersOf(c,g).some(f=>f.name===name))return 'এই নামে ফোল্ডার আছে।';
+    await db.doc('folders/d'+Date.now().toString(36)).set({cls:c,group:g,name,created:Date.now()})}));return}
+  const list_=foldersOf(c,g);
+  list_.forEach(f=>main.append(tile('📁 '+f.name,bn(filesIn(f.id).length)+'টি PDF',{p:'lfolder',id:f.id})));
+  if(!list_.length)main.append(el('p',{class:'mut'},'এখনো কোনো বিষয় যোগ করা হয়নি।'));
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={};show()}},'+ নতুন বিষয় ফোল্ডার')));
+}
+function lfolder(){
+  const d=FOLDERS.find(x=>x.id===view.id);
+  if(!d){$('#title').textContent='বিষয়';main.append(el('p',{class:'mut'},'ফোল্ডারটি আর নেই।'));return}
+  $('#title').textContent=d.name;
+  main.append(el('p',{class:'mut'},d.cls+(d.group?' · '+d.group+' বিভাগ':'')));
+  const done=myProg().done||[],files=inOrder(filesIn(d.id));
+  files.forEach(f=>main.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,done.includes(f.id)?'✅ পড়া শেষ':'PDF'))));
+  if(!files.length)main.append(el('p',{class:'mut'},'এই বিষয়ে এখনো কোনো PDF নেই।'));
+  if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{up={folder:d.id,subject:d.name};go({p:'upload'})}},'+ PDF যোগ করুন'),
+    twoTap(files.length?'ফোল্ডার ও '+bn(files.length)+'টি PDF মুছুন':'ফোল্ডার মুছুন','danger',async()=>{
+      for(const f of filesIn(d.id)){for(let i=0;i<(f.chunks||0);i++)await db.doc('files/'+f.id+'/chunks/'+i).delete();await db.doc('files/'+f.id).delete()}
+      await db.doc('folders/'+d.id).delete();history.back()})));
+}
+function subject(){
+  $('#title').textContent='অন্যান্য PDF';
+  const done=myProg().done||[];
+  inOrder(loose()).forEach(f=>main.append(el('button',{class:'card',onclick:()=>go({p:'pdf',id:f.id})},el('b',null,ar(f.title)),el('small',null,f.subject+(done.includes(f.id)?' · ✅ পড়া শেষ':'')))));
+}
+// teacher: put an already uploaded PDF into a folder
+function moveFile(f){
+  if(!isAdmin||f.subject===FORMS||!FOLDERS.length)return '';
+  const sel=el('select',{'aria-label':'ফোল্ডার'},el('option',{value:''},'ফোল্ডার বাছুন'),FOLDERS.map(d=>el('option',{value:d.id},d.cls+(d.group?' · '+d.group:'')+' · '+d.name)));
+  sel.value=f.folder||'';const msg=el('small',{role:'status'});
+  return el('div',null,el('label',null,'কোন ফোল্ডারে থাকবে'),sel,msg,el('div',{class:'row'},el('button',{class:'ghost',onclick:async()=>{const d=FOLDERS.find(x=>x.id===sel.value);if(!d){msg.textContent='ফোল্ডার বাছুন।';return}
+    try{await db.doc('files/'+f.id).update({folder:d.id,subject:d.name});msg.textContent='সরানো হয়েছে।'}catch{msg.textContent='হয়নি।'}}},'ফোল্ডারে সরান')));
 }
 boot();
 </script>
