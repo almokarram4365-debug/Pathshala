@@ -60,6 +60,7 @@ progress{width:100%;height:12px;margin:6px 0;accent-color:var(--g)}
 .side b,.side small{display:block}.center{justify-content:center}.mid{text-align:center}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat span,.stat b{display:block}
 .row input{flex:1;min-width:0;width:auto}
+.photo{display:block;max-width:100%;max-height:220px;border-radius:12px;margin:0 auto 8px}
 </style>
 </head>
 <body>
@@ -91,7 +92,7 @@ $('#back').onclick=()=>history.back();
 function render(){
   $('#back').hidden=view.p==='home';
   const f={profile,students,home,lectures,about,classes,exams,results,subject,upload,pdf,notices,merit,attend,fees,take,grade,examEdit,teachers,dash,work,workDo,mcqEdit,addStudent}[view.p]||home; main.replaceChildren(); f();
-  if(['students','lectures','subject','classes','exams','results','notices','merit','attend','fees','grade','teachers','dash','work'].includes(view.p)&&!editing)addSearch();
+  if(['students','lectures','subject','classes','exams','results','notices','merit','attend','fees','grade','teachers','dash','work','about'].includes(view.p)&&!editing)addSearch();
 }
 // search: ignores case, Arabic vowel marks, and Bengali vs English digits
 const Q={};
@@ -135,11 +136,16 @@ function delBtn(path,asset){let armed=false;return el('button',{class:'danger',o
 function about(){
   $('#title').textContent='পরিচিতি';
   const F=[['name','প্রতিষ্ঠানের নাম'],['teacher','শিক্ষকের নাম'],['contact','যোগাযোগ'],['text','বিস্তারিত','textarea']];
+  if(editing?._col){main.append(entryForm(editing._col==='staff'?STAFF_F:INTRO_F));return}
   if(editing){main.append(form(F,editing,async o=>{await db.doc('meta/about').set(o);ABOUT=o}));return}
   const has=F.filter(([k])=>ABOUT[k]);
   if(!has.length)main.append(el('p',{class:'mut'},'এখনো কিছু লেখা হয়নি।'));
   else main.append(el('div',{class:'card'},has.map(([k,l])=>[el('small',null,l),el('div',{class:'pre'},ar(ABOUT[k]))])));
   if(isAdmin)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={...ABOUT};render()}},'লিখুন / সম্পাদনা')));
+  if(STAFF.length)main.append(el('h3',null,'শিক্ষকবৃন্দ'));
+  entries('staff',STAFF,'+ শিক্ষকের পরিচিতি যোগ করুন');
+  if(INTRO.length)main.append(el('h3',null,'আরও তথ্য'));
+  entries('intro',INTRO,'+ নতুন বিষয় যোগ করুন');
 }
 function list(col,items,fields,need,show,addLabel,empty){
   if(editing){main.append(form(fields,editing,async o=>{if(need.some(k=>!(o[k]||'').trim()))return 'ঘরগুলো পূরণ করুন: '+fields.filter(f=>need.includes(f[0])).map(f=>f[1]).join(', ');
@@ -315,7 +321,7 @@ async function startApp(){
   $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
   const redraw=()=>{if(document.activeElement?.id!=='q'&&!typing()&&!['upload','take','grade','attend','examEdit','profile','workDo','mcqEdit','addStudent'].includes(view.p))render()};
   const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
-  watchMore(watch);watchStep1(watch);watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
+  watchMore(watch);watchStep1(watch);watch(db.collection('intro'),v=>INTRO=v);watch(db.collection('staff'),v=>STAFF=v);watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
   watch(isAdmin?db.collection('results'):db.collection('results').where('uid','==',me.uid),v=>RESULTS=v);
   if(isAdmin){watch(db.collection('users'),v=>{USERS=v;splitStudents()});watch(db.collection('admins'),v=>{TEACHERS=v;splitStudents()});watch(db.collection('scores'),v=>SCORES=v);watch(db.collection('secrets'),v=>SECRETS=v)}
   db.doc('meta/about').onSnapshot(s=>{ABOUT=s.exists?s.data():{};redraw()},fail);
@@ -553,6 +559,9 @@ const splitStudents=()=>{STUDENTS=USERS.filter(u=>!TEACHERS.some(t=>t.id===u.id)
 function watchRole(){db.doc('admins/'+me.uid).onSnapshot(s=>{if(s.exists!==isAdmin)location.reload()})}
 function teachers(){
   $('#title').textContent='শিক্ষক প্যানেল';
+  if(editing?._col){main.append(entryForm(STAFF_F));return}
+  main.append(el('h3',null,'শিক্ষক পরিচিতি (সবাই দেখবে)'));entries('staff',STAFF,'+ শিক্ষকের পরিচিতি যোগ করুন');
+  main.append(el('h3',null,'যাঁরা অ্যাপ পরিচালনা করতে পারেন'));
   const info_=t=>USERS.find(u=>u.id===t.id)||{};
   TEACHERS.forEach(t=>{const u=info_(t);main.append(el('div',{class:'card'},el('b',null,ar(u.name||t.name||(t.id===me.uid?'আমি':'শিক্ষক'))),
     el('small',null,(t.by?'সহকারী শিক্ষক':'প্রধান শিক্ষক')+(u.login?' · '+loginName(u.login):'')),u.mobile&&el('div',null,u.mobile),
@@ -736,6 +745,31 @@ function secretLine(u){
   if(!u.issued)return el('small',null,'নিজে রেজিস্ট্রেশন করেছে, পাসওয়ার্ড দেখা যায় না।');
   const x=SECRETS.find(k=>k.id===u.id),out=el('b');let open_=false;
   return el('div',{class:'row'},el('button',{class:'ghost',onclick:e=>{open_=!open_;out.textContent=open_?'ইউজার নেম: '+loginName(u.login)+' · পাসওয়ার্ড: '+(x?x.password:'পাওয়া যায়নি'):'';e.currentTarget.textContent=open_?'🙈 লুকান':'👁 পাসওয়ার্ড দেখুন'}},'👁 পাসওয়ার্ড দেখুন'),out);
+}
+// ---------- entries the teacher adds to About and the teacher panel, with optional photo ----------
+let INTRO=[], STAFF=[];
+const STAFF_F=[['name','নাম'],['post','পদবি'],['mobile','মোবাইল'],['text','বিস্তারিত','textarea']];
+const INTRO_F=[['name','শিরোনাম'],['text','বিবরণ','textarea']];
+function shrink(file){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{const k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',.8))};
+  img.onerror=()=>{URL.revokeObjectURL(url);no()};img.src=url})}
+function entryForm(fields){
+  const o=editing,msg=el('p',{role:'alert'}),pick=el('input',{type:'file',accept:'image/*',id:'photo'}),prev=el('img',{class:'photo',alt:'বাছাই করা ছবি'});
+  const showPhoto=()=>{prev.hidden=!o.photo;if(o.photo)prev.src=o.photo};showPhoto();
+  pick.onchange=async()=>{if(!pick.files[0])return;try{o.photo=await shrink(pick.files[0]);msg.textContent='';showPhoto()}catch{msg.textContent='ছবিটি পড়া যায়নি। অন্য ছবি দিন।'}};
+  return el('div',{class:'card'},fields.map(([k,l,tag])=>field(l,o,k,tag||'input',tag?5:0)),el('label',{for:'photo'},'ছবি (ঐচ্ছিক)'),pick,prev,
+    el('button',{class:'ghost',onclick:()=>{o.photo='';pick.value='';showPhoto()}},'ছবি সরান'),msg,el('div',{class:'row'},
+    el('button',{onclick:async e=>{const b=e.currentTarget;if(!(o.name||'').trim()){msg.textContent=fields[0][1]+' লিখুন।';return}b.disabled=true;msg.textContent='সংরক্ষণ হচ্ছে…';
+      const {_col,id,...data}=o;data.created=data.created||Date.now();
+      try{await db.doc(_col+'/'+(id||_col[0]+Date.now().toString(36))).set(data);editing=null;render()}catch{b.disabled=false;msg.textContent='সংরক্ষণ হয়নি। নতুন Firestore rules Publish করা আছে কি না দেখুন।'}}},'সংরক্ষণ করুন'),
+    el('button',{class:'ghost',onclick:()=>{editing=null;render()}},'বাতিল')));
+}
+function entries(col,items,addLabel){
+  items.forEach(it=>main.append(el('div',{class:'card'},it.photo&&/^data:image\//.test(it.photo)&&el('img',{class:'photo',src:it.photo,alt:it.name}),el('b',null,ar(it.name)),
+    it.post&&el('small',null,it.post),it.mobile&&el('div',null,el('a',{href:'tel:'+it.mobile.replace(/[^0-9+০-৯]/g,'')},it.mobile)),it.text&&el('div',{class:'pre'},ar(it.text)),
+    isAdmin&&el('div',{class:'row'},el('button',{class:'ghost',onclick:()=>{editing={...it,_col:col};show()}},'সম্পাদনা'),delBtn(col+'/'+it.id)))));
+  if(isAdmin&&addLabel)main.append(el('div',{class:'row'},el('button',{onclick:()=>{editing={_col:col};show()}},addLabel)));
 }
 boot();
 </script>
