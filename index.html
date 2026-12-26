@@ -59,6 +59,7 @@ progress{width:100%;height:12px;margin:6px 0;accent-color:var(--g)}
 .side{text-align:center}.avatar{width:88px;height:88px;border-radius:50%;background:var(--soft);border:3px solid var(--g);display:flex;align-items:center;justify-content:center;font-size:48px;margin:0 auto 8px}
 .side b,.side small{display:block}.center{justify-content:center}.mid{text-align:center}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat span,.stat b{display:block}
+.row input{flex:1;min-width:0;width:auto}
 </style>
 </head>
 <body>
@@ -193,7 +194,7 @@ function profile(){
   const silhouette=el('div',{class:'avatar','aria-hidden':'true'},'👤');
   main.append(el('div',{class:'card who'},el('div',{class:'side'},silhouette,!isAdmin&&[lv,bar,pts]),
     el('div',null,el('h2',null,ar(PROFILE.name||'আমার নাম'),(isAdmin||PROFILE.status==='approved')?' ✅':''),
-      el('b',null,'ID: '+me.uid.slice(0,6).toUpperCase()),
+      el('b',null,'ID: '+(PROFILE.sid||'এখনো দেওয়া হয়নি')),
       since&&el('div',null,'সদস্য: '+new Date(since).toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'})),
       el('div',null,isAdmin?(isHead?'প্রধান শিক্ষক':'শিক্ষক'):'শ্রেণি: '+(PROFILE.class||'—')+' · রোল: '+(PROFILE.roll||'—')),
       PROFILE.institution&&el('div',null,ar(PROFILE.institution)),
@@ -225,12 +226,19 @@ async function myStats(box,head,done,hw){
 }
 const STAT={approved:'✅ অনুমোদিত',blocked:'⛔ বাতিল',pending:'⏳ অপেক্ষায়'};
 function statusBtn(u,to,label,cls,confirm){let armed=!confirm;return el('button',{class:cls,onclick:async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='নিশ্চিত হলে আবার চাপুন';return}try{await db.doc('users/'+u.id).update({status:to})}catch{b.textContent='হয়নি, আবার চাপুন'}}},label)}
+function sidBox(u){
+  const i=el('input',{type:'text','aria-label':'ছাত্রের ID',placeholder:'ID লিখুন, যেমন: AP-001'}),msg=el('small',{role:'status'});i.value=u.sid||'';
+  return el('div',null,el('div',{class:'row'},i,el('button',{class:'ghost',onclick:async()=>{const sid=i.value.trim().toUpperCase();
+    if(!sid){msg.textContent='ID লিখুন।';return}
+    if(STUDENTS.some(x=>x.id!==u.id&&x.status!=='blocked'&&x.sid===sid)){msg.textContent='এই ID অন্য ছাত্রকে দেওয়া আছে।';return}
+    i.blur();try{await db.doc('users/'+u.id).update({sid});msg.textContent='ID সেভ হয়েছে।'}catch{msg.textContent='সেভ হয়নি।'}}},'ID দিন')),msg);
+}
 function students(){
   $('#title').textContent='ছাত্র তালিকা';
   const list=STUDENTS.filter(u=>u.id!==me.uid),rank=u=>({approved:1,blocked:2}[u.status]||0);
   main.append(el('p',{class:'mut'},'মোট '+bn(list.length)+' জন, অপেক্ষায় '+bn(list.filter(u=>!rank(u)).length)+' জন'));
   [...list].sort((a,b)=>rank(a)-rank(b)).forEach(u=>main.append(el('div',{class:'card'},
-    el('b',null,ar(who(u))),el('small',null,(STAT[u.status]||STAT.pending)+(u.login?' · '+loginName(u.login):'')),
+    el('b',null,ar(who(u))),el('small',null,(STAT[u.status]||STAT.pending)+(u.sid?' · ID: '+u.sid:'')+(u.login?' · '+loginName(u.login):'')),sidBox(u),
     el('details',null,el('summary',null,'বিস্তারিত'),info(u)),u.status==='approved'&&moveBox(u),
     el('div',{class:'row'},u.status!=='approved'&&statusBtn(u,'approved','অনুমোদন দিন',''),u.status!=='blocked'&&statusBtn(u,'blocked','বাতিল করুন','danger',true)))));
 }
@@ -302,7 +310,7 @@ function waiting(){
 async function startApp(){
   watchRole();
   if(!isAdmin&&PROFILE.status!=='approved')return waiting();
-  if(!isAdmin)db.doc('users/'+me.uid).onSnapshot(s=>{if(!s.exists||s.data().status!=='approved')location.reload()});
+  if(!isAdmin)db.doc('users/'+me.uid).onSnapshot(s=>{if(!s.exists||s.data().status!=='approved')return location.reload();PROFILE=s.data();if(view.p==='profile'&&!editing)render()});
   $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
   const redraw=()=>{if(document.activeElement?.id!=='q'&&!typing()&&!['upload','take','grade','attend','examEdit','profile','workDo','mcqEdit'].includes(view.p))render()};
   const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
@@ -316,7 +324,7 @@ let registering=false;
 const DOMAIN='@amr-pathshala-5e616.firebaseapp.com';
 const toEmail=v=>{v=(v||'').trim().toLowerCase();if(v.includes('@'))return v;return v.length>=3&&v.length<=30&&/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(v)?v+DOMAIN:null};
 const loginName=e=>(e||'').replace(DOMAIN,'');
-const own=prof=>({...prof,login:me.email,status:PROFILE.status||'pending'});
+const own=prof=>({...prof,login:me.email,status:PROFILE.status||'pending',...(PROFILE.sid?{sid:PROFILE.sid}:{})});
 function screen(mode,data={},note=''){
   $('#title').textContent={login:'লগ ইন',register:'রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট',complete:'তথ্য পূরণ করুন'}[mode];
   $('#back').hidden=true;$('#out').hidden=mode!=='complete';
@@ -534,6 +542,7 @@ function moveBox(to){
       for(const r of RESULTS.filter(r=>r.uid===from))await db.doc('results/'+r.id).update({uid:to.id});
       for(const f of FEES.filter(f=>f.uid===from))await db.doc('fees/'+f.id).update({uid:to.id});
       for(const a of ATT.filter(a=>a.uid===from)){const {id,...data}=a;await db.doc('attendance/'+a.date+'_'+to.id).set({...data,uid:to.id});await db.doc('attendance/'+id).delete()}
+      const old=USERS.find(u=>u.id===from);if(old?.sid)await db.doc('users/'+to.id).update({sid:old.sid});
       await db.doc('users/'+from).update({status:'blocked'});msg.textContent='রেকর্ড সরানো হয়েছে।'})));
 }
 // ---------- teachers, show password ----------
