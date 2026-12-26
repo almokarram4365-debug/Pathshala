@@ -81,6 +81,15 @@ nav.menu .card:active{background:#c9a21c}nav.menu .ico{font-size:22px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;background:var(--card);border:1px solid var(--line);padding:4px}.cal b{font-size:11px}
 .cal span:not(:empty){background:var(--soft);border-radius:6px;padding:4px 0}.cal span.now{outline:2px solid var(--g)}.cal span.ev{background:#c9a21c;color:#111;font-weight:700}
 footer{margin-top:24px;background:#0e4a5a;color:#fff;border-radius:14px;padding:16px;text-align:center}footer small{display:block;margin-top:8px;color:#f0d77a}
+body.auth header{display:none}body.auth main{padding-top:0}
+.lhead{margin:0 -14px;padding:20px 14px 14px;text-align:center;background:linear-gradient(#c9f3f2,#fdfefe);color:#12301f}
+.lhead b{display:block;font-size:28px;line-height:1.4}.lhead span{font-weight:700;letter-spacing:2px;font-size:14px}.lhead .emblem{margin:0 auto 6px}
+.lnav{display:flex;justify-content:center;gap:4px;margin:0 -14px 14px;background:#0a1157;padding:6px}
+.lnav button{background:transparent;color:#fff;border-radius:6px}.lnav button.on{background:#2a348c}
+.lbox{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);max-width:420px;margin:auto}
+.lbox h2{margin:0;padding:12px 16px;font-size:17px;background:#cbe8f8;color:#12301f}.lbox>div{padding:6px 16px 8px}
+.lbox button[type=submit]{background:#28a745;color:#fff}.lbox form .row button.ghost{background:transparent;color:var(--g);padding:4px 0;width:100%;text-align:left}
+.remember{display:flex;gap:8px;align-items:center;font-weight:400}.lfoot{text-align:center;color:var(--mut);margin-top:18px}
 </style>
 </head>
 <body>
@@ -368,12 +377,14 @@ const plain=d=>({...d.data(),id:d.id});
 const byTime=(a,b)=>a.created-b.created;
 const fail=()=>{dbState='err'};
 function waiting(){
+  document.body.classList.remove('auth');
   $('#title').textContent='অনুমোদন';$('#back').hidden=true;$('#out').hidden=false;
   main.replaceChildren(el('div',{class:'card'},el('b',null,PROFILE.status==='blocked'?'আপনার প্রবেশ বাতিল করা হয়েছে।':'শিক্ষকের অনুমোদনের অপেক্ষায় আছেন।'),el('small',null,'ইউজার নেম / ইমেইল: '+loginName(me.email))));
   const was=PROFILE.status;
   db.doc('users/'+me.uid).onSnapshot(s=>{const n=s.exists?s.data().status:undefined;if(n!==was&&(n==='approved'||n==='blocked'))location.reload()});
 }
 async function startApp(){
+  document.body.classList.remove('auth');
   watchRole();
   if(!isAdmin&&PROFILE.status!=='approved')return waiting();
   if(!isAdmin)db.doc('users/'+me.uid).onSnapshot(s=>{if(!s.exists||s.data().status!=='approved')return location.reload();PROFILE=s.data();if(view.p==='profile'&&!editing)render()});
@@ -391,24 +402,26 @@ const DOMAIN='@amr-pathshala-5e616.firebaseapp.com';
 const toEmail=v=>{v=(v||'').trim().toLowerCase();if(v.includes('@'))return v;return v.length>=3&&v.length<=30&&/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(v)?v+DOMAIN:null};
 const loginName=e=>(e||'').replace(DOMAIN,'');
 const own=prof=>({...prof,login:me.email,status:PROFILE.status||'pending',...(PROFILE.sid?{sid:PROFILE.sid}:{}),...(PROFILE.issued?{issued:true}:{})});
+const HELP='01626429083';
 function screen(mode,data={},note=''){
   $('#title').textContent={login:'লগ ইন',register:'রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট',complete:'তথ্য পূরণ করুন'}[mode];
   $('#back').hidden=true;$('#out').hidden=mode!=='complete';
   const msg=el('p',{role:'alert'},note),fields=[];
   if(mode==='register'||mode==='complete')fields.push(...pfFields(data));
-  if(mode!=='complete'){const em=field('ইউজার নেম / নম্বর (ইংরেজিতে) বা ইমেইল',data,'email');em[1].autocomplete='username';em[1].setAttribute('autocapitalize','none');fields.push(...em)}
+  if(mode!=='complete'){const em=field(mode==='login'?'ইউজার আইডি':'ইউজার নেম / নম্বর (ইংরেজিতে) বা ইমেইল',data,'email');if(mode==='login')em.push(el('small',{class:'mut'},'ইউজার নেম, নম্বর বা ইমেইল'));em[1].autocomplete='username';em[1].setAttribute('autocapitalize','none');fields.push(...em)}
   if(mode==='login'||mode==='register'){const pw=field('পাসওয়ার্ড',data,'password');pw[1].type='password';pw[1].autocomplete=mode==='login'?'current-password':'new-password';fields.push(...pw,eye(pw[1]))}
+  if(mode==='login'){const c=el('input',{type:'checkbox',class:'chk'});data.remember=data.remember!==false;c.checked=data.remember;c.onchange=()=>data.remember=c.checked;fields.push(el('label',{class:'remember'},c,' মনে রাখুন'))}
   const link=(m,t)=>el('button',{type:'button',class:'ghost',onclick:()=>screen(m)},t);
   const submit=el('button',{type:'submit'},{login:'লগ ইন',register:'রেজিস্ট্রেশন করুন',forgot:'রিসেট লিংক পাঠান',complete:'সংরক্ষণ করুন'}[mode]);
   const f=el('form',{novalidate:''},fields,msg,el('div',{class:'row'},submit,
-    mode==='login'&&[link('register','নতুন রেজিস্ট্রেশন'),link('forgot','পাসওয়ার্ড ভুলে গেছি')],(mode==='register'||mode==='forgot')&&link('login','লগ ইনে ফিরুন')));
+    mode==='login'&&[link('forgot','পাসওয়ার্ড ভুলে গেছি'),link('register','ইউজার আইডি নেই? রেজিস্ট্রেশন করুন')],(mode==='register'||mode==='forgot')&&link('login','লগ ইনে ফিরুন')));
   f.onsubmit=async e=>{e.preventDefault();const email=toEmail(data.email),pw=data.password||'',prof=clean(data);
     if((mode==='register'||mode==='complete')&&!prof){msg.textContent='সব ঘর পূরণ করুন।';return}
     if(mode!=='complete'&&!email){msg.textContent='ইউজার নেম অন্তত ৩টি ইংরেজি অক্ষর বা সংখ্যা দিন (ফাঁকা জায়গা ছাড়া), অথবা ইমেইল দিন।';return}
     if(mode==='forgot'&&email.endsWith(DOMAIN)){msg.textContent='ইউজার নেমের পাসওয়ার্ড রিসেট করা যায় না। শিক্ষকের সাথে যোগাযোগ করুন।';return}
     submit.disabled=true;msg.textContent='অপেক্ষা করুন…';
     try{
-      if(mode==='login')await auth.signInWithEmailAndPassword(email,pw);
+      if(mode==='login'){await auth.setPersistence(firebase.auth.Auth.Persistence[data.remember?'LOCAL':'SESSION']);await auth.signInWithEmailAndPassword(email,pw)}
       else if(mode==='forgot'){await auth.sendPasswordResetEmail(email);msg.textContent='অ্যাকাউন্ট থাকলে ইমেইলে রিসেট লিংক যাবে। Spam ফোল্ডারও দেখুন।';submit.disabled=false}
       else if(mode==='complete'){const d=own(prof);await db.doc('users/'+me.uid).set(d);PROFILE=d;await startApp()}
       else{registering=true;const c=await auth.createUserWithEmailAndPassword(email,pw);me=c.user;
@@ -416,7 +429,15 @@ function screen(mode,data={},note=''){
         registering=false;PROFILE=d;isAdmin=false;await startApp()}
     }catch(err){registering=false;submit.disabled=false;msg.textContent=ERR[err.code]||'হয়নি। আবার চেষ্টা করুন।'}
   };
-  main.replaceChildren(f);
+  const helpBox=el('div',{class:'card',id:'help'},el('b',null,'হেল্প লাইন'),el('div',null,'শিক্ষকের সাথে যোগাযোগ করুন (WhatsApp): ',el('a',{href:'tel:'+HELP},HELP)));helpBox.hidden=true;
+  const navBtn=(t,fn,on)=>el('button',{type:'button',class:on?'on':'',onclick:fn},t);
+  document.body.classList.toggle('auth',mode!=='complete');
+  if(mode==='complete')main.replaceChildren(el('div',{class:'card'},f));
+  else main.replaceChildren(
+    el('div',{class:'lhead'},el('div',{class:'emblem','aria-hidden':'true'},'📖'),el('b',null,'আমার পাঠশালা'),el('span',null,'AMAR PATHSHALA')),
+    el('nav',{class:'lnav'},navBtn('লগ ইন',()=>screen('login'),mode==='login'),navBtn('রেজিস্ট্রেশন',()=>screen('register'),mode==='register'),navBtn('হেল্প লাইন',()=>helpBox.hidden=!helpBox.hidden)),
+    helpBox,el('div',{class:'lbox'},el('h2',null,{login:'শিক্ষার্থী ও শিক্ষক লগ ইন',register:'নতুন রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট'}[mode]),el('div',null,f)),
+    el('p',{class:'lfoot'},'© '+bn(new Date().getFullYear())+' Amar Pathshala'));
 }
 $('#out').onclick=async()=>{await auth.signOut();location.reload()};
 function boot(){
