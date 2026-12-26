@@ -90,7 +90,7 @@ $('#back').onclick=()=>history.back();
 
 function render(){
   $('#back').hidden=view.p==='home';
-  const f={profile,students,home,lectures,about,classes,exams,results,subject,upload,pdf,notices,merit,attend,fees,take,grade,examEdit,teachers,dash,work,workDo,mcqEdit}[view.p]||home; main.replaceChildren(); f();
+  const f={profile,students,home,lectures,about,classes,exams,results,subject,upload,pdf,notices,merit,attend,fees,take,grade,examEdit,teachers,dash,work,workDo,mcqEdit,addStudent}[view.p]||home; main.replaceChildren(); f();
   if(['students','lectures','subject','classes','exams','results','notices','merit','attend','fees','grade','teachers','dash','work'].includes(view.p)&&!editing)addSearch();
 }
 // search: ignores case, Arabic vowel marks, and Bengali vs English digits
@@ -203,7 +203,7 @@ function profile(){
       el('button',{class:'ghost','aria-expanded':'false',onclick:e=>{more.hidden=!more.hidden;e.currentTarget.setAttribute('aria-expanded',String(!more.hidden));e.currentTarget.textContent=more.hidden?'⤢ সব তথ্য':'⤡ ছোট করুন'}},'⤢ সব তথ্য')),more);
   if(!isAdmin){const box=el('div');main.append(box);myStats(box,{lv,pts,bar},lectures_,hw);
     main.append(el('div',{class:'row center'},el('button',{class:'ghost',onclick:()=>go({p:'attend'})},'🗓️ আমার হাজিরা'),el('button',{class:'ghost',onclick:()=>go({p:'fees'})},'💰 ফি-এর হিসাব'),el('button',{class:'ghost',onclick:()=>go({p:'about'})},'📞 যোগাযোগ')))}
-  main.append(passwordBox());
+  main.append(PROFILE.issued?el('p',{class:'mut'},'পাসওয়ার্ড ভুলে গেলে শিক্ষকের কাছ থেকে জেনে নিন।'):passwordBox());
 }
 // pass mark is 33%; MCQ answers are counted only after that exam is submitted
 async function myStats(box,head,done,hw){
@@ -235,11 +235,12 @@ function sidBox(u){
 }
 function students(){
   $('#title').textContent='ছাত্র তালিকা';
+  main.append(el('div',{class:'row'},el('button',{onclick:()=>{lastMade=null;go({p:'addStudent'})}},'+ নতুন ছাত্রের অ্যাকাউন্ট খুলুন')));
   const list=STUDENTS.filter(u=>u.id!==me.uid),rank=u=>({approved:1,blocked:2}[u.status]||0);
   main.append(el('p',{class:'mut'},'মোট '+bn(list.length)+' জন, অপেক্ষায় '+bn(list.filter(u=>!rank(u)).length)+' জন'));
   [...list].sort((a,b)=>rank(a)-rank(b)).forEach(u=>main.append(el('div',{class:'card'},
     el('b',null,ar(who(u))),el('small',null,(STAT[u.status]||STAT.pending)+(u.sid?' · ID: '+u.sid:'')+(u.login?' · '+loginName(u.login):'')),sidBox(u),
-    el('details',null,el('summary',null,'বিস্তারিত'),info(u)),u.status==='approved'&&moveBox(u),
+    el('details',null,el('summary',null,'বিস্তারিত'),info(u)),secretLine(u),u.status==='approved'&&moveBox(u),
     el('div',{class:'row'},u.status!=='approved'&&statusBtn(u,'approved','অনুমোদন দিন',''),u.status!=='blocked'&&statusBtn(u,'blocked','বাতিল করুন','danger',true)))));
 }
 const clean=o=>{const d={};for(const [k] of PF){d[k]=(o[k]||'').trim();if(!d[k])return null}return d};
@@ -312,11 +313,11 @@ async function startApp(){
   if(!isAdmin&&PROFILE.status!=='approved')return waiting();
   if(!isAdmin)db.doc('users/'+me.uid).onSnapshot(s=>{if(!s.exists||s.data().status!=='approved')return location.reload();PROFILE=s.data();if(view.p==='profile'&&!editing)render()});
   $('#out').hidden=false;view={p:'home'};history.replaceState(view,'');render();
-  const redraw=()=>{if(document.activeElement?.id!=='q'&&!typing()&&!['upload','take','grade','attend','examEdit','profile','workDo','mcqEdit'].includes(view.p))render()};
+  const redraw=()=>{if(document.activeElement?.id!=='q'&&!typing()&&!['upload','take','grade','attend','examEdit','profile','workDo','mcqEdit','addStudent'].includes(view.p))render()};
   const watch=(q,set)=>q.onSnapshot(s=>{set(s.docs.map(plain).sort(byTime));redraw()},fail);
   watchMore(watch);watchStep1(watch);watch(db.collection('files'),v=>FILES=v);watch(db.collection('classes'),v=>CLASSES=v);
   watch(isAdmin?db.collection('results'):db.collection('results').where('uid','==',me.uid),v=>RESULTS=v);
-  if(isAdmin){watch(db.collection('users'),v=>{USERS=v;splitStudents()});watch(db.collection('admins'),v=>{TEACHERS=v;splitStudents()});watch(db.collection('scores'),v=>SCORES=v)}
+  if(isAdmin){watch(db.collection('users'),v=>{USERS=v;splitStudents()});watch(db.collection('admins'),v=>{TEACHERS=v;splitStudents()});watch(db.collection('scores'),v=>SCORES=v);watch(db.collection('secrets'),v=>SECRETS=v)}
   db.doc('meta/about').onSnapshot(s=>{ABOUT=s.exists?s.data():{};redraw()},fail);
 }
 const ERR={'auth/email-already-in-use':'এই ইউজার নেম/ইমেইল আগেই ব্যবহৃত। লগ ইন করুন বা অন্যটি দিন।','auth/user-disabled':'এই অ্যাকাউন্ট বন্ধ করা হয়েছে।','auth/invalid-email':'ইমেইল ঠিক নেই।','auth/weak-password':'পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন।','auth/invalid-credential':'ইউজার নেম/ইমেইল বা পাসওয়ার্ড ভুল।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।','auth/network-request-failed':'ইন্টারনেট সংযোগ দেখুন।'};
@@ -324,7 +325,7 @@ let registering=false;
 const DOMAIN='@amr-pathshala-5e616.firebaseapp.com';
 const toEmail=v=>{v=(v||'').trim().toLowerCase();if(v.includes('@'))return v;return v.length>=3&&v.length<=30&&/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(v)?v+DOMAIN:null};
 const loginName=e=>(e||'').replace(DOMAIN,'');
-const own=prof=>({...prof,login:me.email,status:PROFILE.status||'pending',...(PROFILE.sid?{sid:PROFILE.sid}:{})});
+const own=prof=>({...prof,login:me.email,status:PROFILE.status||'pending',...(PROFILE.sid?{sid:PROFILE.sid}:{}),...(PROFILE.issued?{issued:true}:{})});
 function screen(mode,data={},note=''){
   $('#title').textContent={login:'লগ ইন',register:'রেজিস্ট্রেশন',forgot:'পাসওয়ার্ড রিসেট',complete:'তথ্য পূরণ করুন'}[mode];
   $('#back').hidden=true;$('#out').hidden=mode!=='complete';
@@ -557,7 +558,7 @@ function teachers(){
     el('small',null,(t.by?'সহকারী শিক্ষক':'প্রধান শিক্ষক')+(u.login?' · '+loginName(u.login):'')),u.mobile&&el('div',null,u.mobile),
     isHead&&t.by&&el('div',{class:'row'},twoTap('শিক্ষক থেকে বাদ দিন','danger',async()=>{await db.doc('admins/'+t.id).delete()}))))});
   if(!isHead){main.append(el('p',{class:'mut'},'শিক্ষক যোগ বা বাদ দিতে পারেন শুধু প্রধান শিক্ষক।'));return}
-  const sel=el('select',{id:'newt'},el('option',{value:''},'অ্যাকাউন্ট বাছাই করুন'),STUDENTS.filter(u=>u.id!==me.uid).map(u=>el('option',{value:u.id},who(u)+' · '+loginName(u.login))));
+  const sel=el('select',{id:'newt'},el('option',{value:''},'অ্যাকাউন্ট বাছাই করুন'),STUDENTS.filter(u=>u.id!==me.uid&&!u.issued).map(u=>el('option',{value:u.id},who(u)+' · '+loginName(u.login))));
   const msg=el('p',{role:'status'});
   main.append(el('h3',null,'নতুন শিক্ষক যোগ'),el('p',{class:'mut'},'আগে তিনি অ্যাপে রেজিস্ট্রেশন করবেন, তারপর এখান থেকে বেছে নিন।'),el('label',{for:'newt'},'অ্যাকাউন্ট'),sel,msg,
     el('div',{class:'row'},twoTap('শিক্ষক বানান','',async()=>{const id=sel.value;if(!id){msg.textContent='আগে অ্যাকাউন্ট বাছুন।';throw 0}
@@ -707,6 +708,34 @@ function workDo(){
   main.append(area,msg,el('div',{class:'row'},el('button',{onclick:async()=>{if(!area.value.trim()){msg.textContent='কিছু লিখুন।';return}
     const ref=db.doc('work/'+me.uid+'_'+w.id);
     try{if(d)await ref.update({answer:area.value,created:Date.now()});else await ref.set({uid:me.uid,assignment:w.id,answer:area.value,created:Date.now()});msg.textContent='জমা হয়েছে।'}catch{msg.textContent='জমা হয়নি। আবার চেষ্টা করুন।'}}},'জমা দিন')));
+}
+// ---------- accounts opened by the teacher: the app makes the password, only teachers can read it ----------
+let SECRETS=[], maker=null, newStu={}, lastMade=null;
+const sixDigits=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+function addStudent(){
+  $('#title').textContent='নতুন ছাত্রের অ্যাকাউন্ট';
+  if(!isAdmin){view={p:'home'};return render()}
+  if(lastMade)main.append(el('div',{class:'card'},el('b',null,'✅ অ্যাকাউন্ট খোলা হয়েছে: ',ar(lastMade.name)),el('div',null,'ইউজার নেম: '+lastMade.user),el('div',null,'পাসওয়ার্ড: '+lastMade.pw)));
+  const msg=el('p',{role:'alert'});
+  main.append(el('p',{class:'mut'},'পাসওয়ার্ড অ্যাপ নিজে বানাবে।'),el('div',{class:'card'},[['user','ইউজার নেম / নম্বর (ইংরেজিতে)'],['sid','ছাত্রের ID'],...PF].map(([k,l])=>field(l,newStu,k)),msg,el('div',{class:'row'},el('button',{onclick:async e=>{
+    const b=e.currentTarget,d=clean(newStu),email=toEmail(newStu.user),sid=(newStu.sid||'').trim().toUpperCase();
+    if(!email||!email.endsWith(DOMAIN)){msg.textContent='ইউজার নেম অন্তত ৩টি ইংরেজি অক্ষর বা সংখ্যা দিন, ফাঁকা জায়গা ছাড়া।';return}
+    if(!d){msg.textContent='ছাত্রের সব তথ্য পূরণ করুন।';return}
+    if(sid&&STUDENTS.some(x=>x.status!=='blocked'&&x.sid===sid)){msg.textContent='এই ID অন্য ছাত্রকে দেওয়া আছে।';return}
+    b.disabled=true;msg.textContent='অ্যাকাউন্ট খোলা হচ্ছে…';let made=null;
+    try{
+      if(!maker){maker=firebase.initializeApp(FIREBASE_CONFIG,'maker');await maker.auth().setPersistence(firebase.auth.Auth.Persistence.NONE)}
+      const pw=sixDigits();made=(await maker.auth().createUserWithEmailAndPassword(email,pw)).user;
+      await db.doc('users/'+made.uid).set({...d,login:email,status:'approved',issued:true,...(sid?{sid}:{})});
+      await db.doc('secrets/'+made.uid).set({password:pw,created:Date.now()});
+      await maker.auth().signOut();lastMade={name:d.name,user:loginName(email),pw};newStu={};render();scrollTo(0,0)
+    }catch(err){if(made){await db.doc('users/'+made.uid).delete().catch(()=>{});await made.delete().catch(()=>{})}
+      b.disabled=false;msg.textContent=ERR[err.code]||'খোলা যায়নি। নতুন Firestore rules Publish করা আছে কি না দেখুন।'}}},'অ্যাকাউন্ট খুলুন'))));
+}
+function secretLine(u){
+  if(!u.issued)return el('small',null,'নিজে রেজিস্ট্রেশন করেছে, পাসওয়ার্ড দেখা যায় না।');
+  const x=SECRETS.find(k=>k.id===u.id),out=el('b');let open_=false;
+  return el('div',{class:'row'},el('button',{class:'ghost',onclick:e=>{open_=!open_;out.textContent=open_?'ইউজার নেম: '+loginName(u.login)+' · পাসওয়ার্ড: '+(x?x.password:'পাওয়া যায়নি'):'';e.currentTarget.textContent=open_?'🙈 লুকান':'👁 পাসওয়ার্ড দেখুন'}},'👁 পাসওয়ার্ড দেখুন'),out);
 }
 boot();
 </script>
